@@ -128,3 +128,46 @@ public merge. Direction is public → companion only for shared UI.
 7. Phase PR base = epic; owner merges; next phase rebased on the epic.
 8. Epic complete: draft PR #42 ready; owner merges; deploy and live verify
    happen on the live leader afterwards, once.
+
+## 0b. Approved direction (6/12, evening) — editorial redesign v3b
+
+The owner approved the editorial direction as the base (tweaks may follow).
+Source mockup lives in the development workspace only:
+`mockups/avinox-ui-v3b-mockup.html`, screenshots in
+`shots/ui-refactor/mockup-v3b/`.
+
+Decisions:
+
+- **Logo instead of the wordmark**: existing logo-full on the light rail,
+  logo-mark on the dark rail and on mobile; white background of the PNGs made
+  transparent. No new asset.
+- **Bilingual IT/EN with an in-app switch**: initial language from the
+  browser, choice remembered. i18n groundwork in R0; screen labels follow;
+  KB and welcome long-form content get a dedicated translation pass in R5.
+- **System serif headings** (Georgia stack), no downloaded font.
+- **New IA**: Stima, Percorso, Dati, Setup, plus Guida. Desktop: left rail.
+  Mobile: bottom bar Stima/Percorso/Dati, Setup and Guide behind the gear.
+- **No feature removed**: the three numbers stay in a per-mode dialog with a
+  single Copy and the expert rows listed below; Range & Duration charts move
+  to a "Details" block on Stima; analysis blocks stay on Percorso; calibration
+  becomes the Data home; the private companion's cloud import moves to Data.
+
+Revised public phases (supersede the F0-F4 table above):
+
+| Phase | Content | Est. |
+|---|---|---|
+| R0 | Foundation: paper/forest/lime tokens, Georgia serif, logo, desktop rail and mobile bottom bar, IT/EN switch, Guide | 3-4h |
+| R1 | Stima: mode bars, battery gauge, action cards, first-run coach, "the three numbers" dialog with Copy, charts under Details | 4-6h |
+| R2 | Percorso: source-first chooser, live parameters, no auto-collapse, estimate hero, reserve by mode, analysis blocks and On the trail | 5-7h |
+| R3 | Dati and Setup: calibration home, rides used, file import, rider form/presets/sliders | 4-6h |
+| R4 | Mobile and touch: sheets, targets ≥44px, graph subset, tap-cursor, arrow reorder | 3-5h |
+| R5 | Hygiene: UMD modules, a11y, URL state, KB/welcome translation, final verification | 4-6h |
+
+The private companion adapts the same boundaries in its own track (cloud import
+in Data, dialog privacy note in V1, premium boundary in V2).
+
+Extra verification: visual parity with the approved mockup (1440 and 390, light
+and dark); language switch leaves no mixed strings on the active screen and
+survives a refresh; logo renders without a white plate in both themes; the
+three numbers, charts, analysis, waypoints, calibration and export all remain
+reachable.
