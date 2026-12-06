@@ -473,14 +473,18 @@ function onSurfaceOsmClick() {
 function efficiencyText(eff) {
     if (!eff) return '—';
     const pct = Math.round(eff.efficiency * 100) + '%';
-    if (eff.measured) return pct + ' (measured on a ' + Math.round(eff.dropPct) + '% battery drop)';
+    /* The pack the drop is converted with: the same ride reads a different
+       percentage on a 700 and on an 800, and without this there is no hint
+       which one the app assumed. */
+    const pack = selectedBatteryWh() > 0 ? (selectedBatteryId() + ' · ' + selectedBatteryWh() + ' Wh') : '';
+    if (eff.measured) return pct + ' (measured on a ' + Math.round(eff.dropPct) + '% battery drop' + (pack ? ', ' + pack : '') + ')';
     const why = {
         'battery-drop-too-small': 'battery drop too small to read',
         'out-of-range': 'measured ' + (eff.value != null ? Math.round(eff.value * 100) + '%' : '?')
             + ', not plausible: range extender or another pack?',
         'no-battery-capacity': 'no battery selected'
     }[eff.reason] || 'not measurable';
-    return pct + ' (default: ' + why + ')';
+    return pct + ' (default: ' + why + (pack ? ', ' + pack : '') + ')';
 }
 
 /** Why a ride cannot feed the calibration, or null when it can. */
@@ -4729,6 +4733,27 @@ function initTunerLiveInputs() {
         if (!el) return;
         el.addEventListener('input', scheduleFromTuner);
         el.addEventListener('change', scheduleFromTuner);
+    });
+
+    /* The pack decides what a battery drop means: a 70% drop of 700 Wh is not
+       one of 800 Wh. When it changes, the efficiency in the card - and in the
+       saved calibration, which the Tuner and every route estimate read - follow
+       at once, without re-importing the rides, and before the debounced Tuner
+       recalculation picks the calibration up. */
+    const battery = document.getElementById('battery');
+    if (battery) battery.addEventListener('change', () => {
+        if (!loadedRides.length) return;
+        const usable = loadedRides.filter((r) => !rideMeasurementProblem(r));
+        const efficiency = ridesPackEfficiency(usable.length ? usable : loadedRides);
+        if (lastRideAnalysis && lastRideAnalysis.summary) {
+            lastRideAnalysis.summary.efficiency = efficiency;
+            renderCalibrationReport(lastRideAnalysis);
+        }
+        const cal = getCalibration();
+        if (cal) setCalibration(Object.assign({}, cal, {
+            efficiency: efficiency.efficiency,
+            efficiencyMeasured: efficiency.measured
+        }));
     });
 }
 
