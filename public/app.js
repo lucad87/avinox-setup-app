@@ -3923,7 +3923,15 @@ window.addEventListener('DOMContentLoaded', () => {
     initSidebarLinks();
     /* Bring back what was loaded last time (IndexedDB), quietly: same load
        path, no notice, no "rides analyzed" dialog. */
-    restoreStoredFiles().then(() => updateRouteLoadState());
+    restoreStoredFiles().then(() => {
+        updateRouteLoadState();
+        /* Arriving from a shared file (Web Share Target): the service worker
+           already stored it; the restore above imported it. Say so once. */
+        if (new URLSearchParams(location.search).has('shared')) {
+            setFileStatus('Imported the shared file.', 'ok');
+            history.replaceState(null, '', location.pathname);
+        }
+    });
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => { /* offline support unavailable */ });
     }
