@@ -1,0 +1,13 @@
+# Funding sources for the Sponsor button on the repository page.
+# GitHub shows the button when at least one of these is active: the file alone
+# is not enough - the account behind `github:` must have GitHub Sponsors
+# enabled, or a custom URL must be filled in.
+#
+# Docs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+
+github: lucad87
+# ko_fi: # a Ko-fi username
+# buy_me_a_coffee: # a Buy Me a Coffee username
+# patreon: # a Patreon username
+# polar: # a Polar username
+# custom: # up to 4 URLs, e.g. ['https://example.com/sponsor', 'https://example.com/links']
