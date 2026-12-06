@@ -145,6 +145,57 @@ da JS (`app.js:329-334`) e nell'HTML (`index.html:392-397`) duplicano i token.
 4 check su 167 falliscono perché fissano collassi/notice superati (baseline
 163/167). Vanno riscritti nella branch che cambia quel comportamento (F1).
 
+### Onboarding e comprensibilità: l'utente medio non sa cosa fare
+
+#### P13 — Il primo paint non spiega niente
+La summary bar del Tuner dice "Copy these exact values into your DJI Avinox
+mobile application" (`index.html:226-227`): dà per scontato che tu sappia già a
+cosa serve l'app. La welcome card (`app.js:24-50`) è un banner one-shot:
+dismissibile per sempre, e nascosta ai "returning visitor" anche se non hanno
+mai completato nulla. Dopo il dismiss non resta **nessuna guida al passo
+successivo**: niente checklist, niente "adesso fai questo".
+
+#### P14 — Le mode card nascondono i tre numeri che contano
+La welcome promette "three numbers per mode" (`welcome.html:80-81`), ma ogni
+card ne mostra 8 righe alla pari: Assist Bound, Power Limit, Max Torque,
+Consumption, Max Overrun, Assist Start, Continued Assist, Max Acceleration
+(`app.js:2856-2866`). I tre da copiare nell'app DJI sono sepolti in mezzo a
+righe da esperto. Nessuna gerarchia, nessun bottone Copy per card (esiste solo
+per i route modes, `app.js:3285-3300`).
+
+#### P15 — Gergo senza aiuto inline
+"Assist Bound", "Max Overrun", "Continued Assist", W/kg, reserve: termini da
+esperto senza spiegazione accanto. Le risposte esistono nella KB, e il
+meccanismo `data-open-kb` con target (`app.js:52-67`) è già pronto — ma nessuno
+di questi termini lo usa. L'unico ingresso è "?" (`index.html:72`), che l'utente
+medio legge come "punto interrogativo", non come "guida".
+
+#### P16 — Route vuota = muro di parametri prima della scelta
+Con niente caricato, lo step 1 mostra subito distanza, dislivello, superficie,
+Composition, reserve + 2 help + chip (`index.html:363-410`), con Analyze in
+testata lontano dai campi. Manca la domanda vera: **cosa vuoi analizzare?**
+(file route / registrazione / piano a mano). L'empty state che lo spiegarebbe
+sta sotto la card (`index.html:414-419`), su mobile lontano dallo sguardo.
+
+#### P17 — Non si può provare senza file propri
+L'app non offre alcun esempio caricabile: l'unico "See an example" porta fuori
+su `/welcome#case-route` (`index.html:418`). L'utente medio senza GPX o .proto
+non vede mai il payoff (verdict, salite, modi proposti, waypoint): vede solo
+form e numeri generici. Manca un "Try an example" che carichi dati dimostrativi
+locali attraverso lo stesso percorso di parse.
+
+#### P18 — Nomi che driftano
+"Assist Bound" nel Tuner (`app.js:2857`) vs "Assist Level" nei route modes e in
+KB (`app.js:3264`, `index.html:882`); "Engine Tuner" nel chip (`app.js:4325`) vs
+"Tuner" nel tab; due cose chiamate "calibration" con la KB che deve ammettere
+la confusione (`index.html:721-722`). Stesso concetto, tre etichette.
+
+#### P19 — Verdict criptico, nessuna mossa successiva
+"FEASIBLE / CRITICAL MARATHON" (`app.js:4577`) è simpatico ma non dice cosa
+fare: manca una frase in lingua naturale ("con il 15% di reserve non arrivi:
+riduci il reserve o cambia pacco") e manca il "next step" dopo ogni risultato
+(copia i modi / esporta il GPX / carica un giro).
+
 ---
 
 ## 3. Principi del redesign
@@ -165,6 +216,19 @@ da JS (`app.js:329-334`) e nell'HTML (`index.html:392-397`) duplicano i token.
    touch 44), una card, un pattern collassabile, un lettore di tema.
 7. **AA ovunque**: hint ≥4.5:1 in entrambi i temi, focus visibile, tab da
    tastiera, reduced-motion rispettato.
+8. **Plain language first, gergo on demand**: ogni schermata dice in lingua
+   naturale cosa mostra e cosa farne; i termini da esperto (W/kg, Assist Bound,
+   reserve) restano disponibili ma dietro aiuto inline o disclosure, mai come
+   unica etichetta di un'azione primaria.
+9. **Un passo successivo sempre visibile**: dopo ogni risultato, una frase
+   dice la mossa dopo (copia i modi / esporta il GPX / carica un giro). Al primo
+   utilizzo, una checklist persistente sostituisce il banner one-shot.
+10. **Provare prima di possedere**: dati di esempio locali caricabili con un
+    click, così chi non ha ancora GPX o .proto vede il payoff completo senza
+    cercare file sul telefono. Nessun dato personale negli esempi.
+11. **Snello = profondità nascosta, non funzionalità tolte**: ogni riga da
+    esperto, ogni pannello avanzato resta a un click (disclosure remembered),
+    ma il primo paint mostra solo il necessario per decidere e agire.
 
 ---
 
@@ -196,6 +260,45 @@ da JS (`app.js:329-334`) e nell'HTML (`index.html:392-397`) duplicano i token.
 - "On the trail" esce dal blocco modes collassato: diventa blocco proprio con
   la sua testata riassuntiva (n cambi · batteria attesa), perché è l'output
   che l'utente porta in bici.
+
+### Primo utilizzo e chiarezza (layer trasversale, fase F0)
+
+- **Coach checklist al posto del banner one-shot**: tre passi persistenti
+  ("1 Tell it your rider · 2 Copy your three numbers · 3 Load a ride or route"),
+  ognuno un bottone che porta al punto giusto; si spuntano da soli quando
+  l'azione succede (form salvato, primo Copy, primo file/esempio caricato).
+  Dismissibile, ma torna alla visita dopo finché i passi non sono completi.
+  Riusa `WELCOME_KEY`/localStorage, nessun blocking modal.
+- **Mode card a due livelli**: blocco primario = i tre numeri da copiare
+  (Assist level / Max power / Max torque) grandi + bottone **Copy** per card;
+  le righe da esperto (overrun, start, continued, acceleration) in un
+  `<details>` "More numbers" chiuso di default, remembered per dispositivo.
+  Nessuna funzionalità rimossa: solo profondità spostata.
+- **Route source-first**: con niente caricato, lo step 1 chiede prima
+  "cosa vuoi analizzare?" — tre tile (Route file / Ride recording / Type by
+  hand) + tile **Try an example**; i parametri appaiono dopo la scelta (il tile
+  manuale li apre subito). La dropzone resta in alto per il drag&drop sempre.
+  Il testo dell'empty state si fonde nell'intro del chooser: una sola
+  spiegazione, above the fold.
+- **Esempi locali onesti**: `public/assets/example-route.gpx` (loop sintetico
+  con salite vere nella forma) e `example-ride.proto` (simulato, generato con
+  `gen-proto.js`, etichettato "Example ride — simulated"). Caricati dallo stesso
+  percorso di parse con flag `example`: **niente salvataggio in IndexedDB e
+  niente calibrazione** da dati dimostrativi (il fattore personale resta
+  intatto). L'analisi dice "Analysis source: example".
+- **Frase "next step" dopo ogni risultato**: sotto i risultati Tuner ("copy
+  these into the DJI app, then load a ride to make them yours"); sotto la
+  energy card una frase in lingua naturale accanto al badge (che resta
+  FEASIBLE/CRITICAL per continuità): feasible → "export the GPX with mode
+  alerts"; critical → "with 15% reserve you won't make it: lower the reserve
+  or pick a bigger pack", con i due controlli a un click.
+- **Gergo con aiuto inline**: i termini (Assist level, W/kg, reserve,
+  calibration) diventano piccoli bottoni `data-open-kb` con target alla sezione
+  KB giusta — il meccanismo esiste già (`app.js:52-67`), va solo usato.
+  "?" in header diventa **Guide** su desktop (aria-label invariato).
+- **Glossario unico**: "Assist level" ovunque (via "Assist Bound"); chip
+  "Tuner" (via "Engine Tuner"); in UI "Your consumption" (misurato) vs
+  "Riding style" (medie), come la KB già distingue.
 
 ### Componenti e codice
 - Un helper UMD `ui-sections.js` per tutti i collassabili (button + aria-expanded
@@ -231,10 +334,35 @@ da JS (`app.js:329-334`) e nell'HTML (`index.html:392-397`) duplicano i token.
 
 | Fase | PR proposta (base = epic) | Risolve | File toccati | Stima |
 |---|---|---|---|---|
+| **F0** | `feat/first-run-clarity` | P13-P19 | `index.html`, `styles.css`, `app.js`, `public/assets/example-*`, `sw.js` | 4-5h |
 | **F1** | `fix/route-live-feedback` | P1, P2, P3, P12 | `public/app.js`, `e2e-route.js` (workspace) | 2-3h |
 | **F2** | `feat/mobile-shell-touch` | P4, P5, P6 | `index.html`, `styles.css`, `app.js`, `sw.js` | 4-6h |
 | **F3** | `refactor/ui-components-modules` | P7, P8, P9, P10, P11 | tutti i public + `sw.js` | 4-6h |
 | **F4** (opz.) | `feat/url-state-dialogs` | P10 (URL), dialog reopen | `app.js`, `sw.js` | 1-2h |
+
+### F0 — Primo utilizzo e chiarezza (la richiesta "l'utente medio non capisce")
+Contenuto (tutto in §4 "Primo utilizzo e chiarezza"):
+1. Coach checklist a 3 passi al posto della welcome card one-shot, con
+   auto-completamento e deep-link al punto giusto.
+2. Mode card a due livelli: tre numeri + Copy in evidenza, righe da esperto in
+   disclosure remembered. Nessun dato rimosso.
+3. Route source-first: chooser a tile (route / recording / manuale / esempio)
+   prima dei parametri; empty state fuso nell'intro.
+4. Esempi locali (`example-route.gpx`, `example-ride.proto` simulato) caricati
+   dal parse path esistente con flag `example`: niente IndexedDB, niente
+   calibrazione da dati dimostrativi.
+5. Frase "next step" + verdict in lingua naturale accanto al badge (badge
+   invariato: FEASIBLE/CRITICAL, così gli e2e esistenti restano validi).
+6. Aiuto inline sui termini via `data-open-kb`; "?" → "Guide"; glossario unico
+   (Assist level, Tuner, Your consumption vs Riding style).
+7. Hint light → colore AA (spostato qui da F3: la chiarezza dipende dal
+   leggere gli hint).
+Impatto e2e: nuovi check first-run (context fresco, storage vuoto); aggiornati
+nella stessa branch i check che assumono la welcome card o i parametri Route
+sempre visibili senza scelta della sorgente. Il badge verdict non cambia testo.
+Verifica: walkthrough first-run scriptato (vedi §6.5b); screenshot primo paint
+1440 e 390 light/dark prima/dopo; i tre numeri visibili senza scroll su 390px;
+esempio caricato produce verdict + salite + modi senza toccare la calibrazione.
 
 ### F1 — Feedback e controllo sulla Route (il dolore più grande, diff minimo)
 Contenuto:
@@ -280,9 +408,13 @@ chiuso e non è arrivato un nuovo file); chart modal con altezza viewport-aware.
 Verifica: e2e refresh/deep-link; screenshot dialog su mobile landscape.
 
 ### Ordine e perché
-F1 prima perché è il dolore quotidiano degli utenti reali e tocca pochissimo
-markup: rischio basso, beneficio immediato, e sistema i 4 check e2e che oggi
-sporcano ogni run. F2 poi perché il mobile è la richiesta esplicita. F3 infine
+**F0 prima**: la comprensibilità è il cancello d'ingresso di ogni altra
+funzione — se l'utente medio non capisce cosa fare, il feedback live e il
+mobile ottimo non vengono nemmeno raggiunti. F0 tocca il primo paint e la
+gerarchia dei risultati, quindi va stabilizzato prima di F1 (che tocca le
+stesse aree di `app.js`: sequenza obbligata per evitare conflitti). F1 poi
+perché è il dolore quotidiano degli utenti reali e sistema i 4 check e2e che
+oggi sporcano ogni run. F2 perché il mobile è la richiesta esplicita. F3 infine
 perché il split in moduli è sicuro solo dopo che il comportamento è stabilizzato
 e coperto da e2e verdi. F4 è polish indipendente.
 
@@ -298,6 +430,12 @@ e coperto da e2e verdi. F4 è polish indipendente.
    `climbs-verify.js` (accettano URL in argv).
 5. Prove con file reali: `amflow-1013.proto`, `pr34-route.gpx`, `pr34-ride.gpx`;
    per il collasso/dialog: click programmatico o richiusura prima dei click.
+5b. **First-run walkthrough** (F0, e ogni fase che tocca il primo paint):
+    context browser fresco, localStorage e IndexedDB vuoti. Assert: coach
+    checklist visibile con 3 passi; "Try an example" produce verdict + salite +
+    modi senza scrivere calibrazione né libreria; il primo Copy completa il
+    passo 2; a 390px i tre numeri e la frase next-step sono visibili senza
+    scroll; l'aiuto inline su un termine apre la KB alla sezione giusta.
 6. Screenshot prima/dopo in `shots/ui-refactor/<fase>/` (1440×950, 390×844,
    light e dark) + measure di allineamento e touch target.
 7. PR di fase col gh di Windows, **base = `refactor/ui-ux-v3`**, body da file;
