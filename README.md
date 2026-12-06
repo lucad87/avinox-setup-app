@@ -213,3 +213,6 @@ The end-to-end check in the browser is still manual.
 Released under the [MIT License](LICENSE) — © 2026 Luca Donnaloia.
 If you reuse or fork this project, keep the copyright notice and consider crediting
 [Avinox Calc](https://avinox-calculator.lucad.cloud/).
+
+The MIT license covers the code. The Avinox Calc name and logo are not part of
+it: forks are welcome — under a different name.
