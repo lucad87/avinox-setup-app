@@ -1502,6 +1502,7 @@ code {
     color: var(--muted);
 }
 .footer-copy { color: var(--ink); font-weight: 650; }
+.footer-version { color: var(--muted); font-variant-numeric: tabular-nums; }
 .footer-link { color: var(--accent); text-decoration: none; font-weight: 650; }
 .footer-link:hover { text-decoration: underline; }
 .donate-btn {
