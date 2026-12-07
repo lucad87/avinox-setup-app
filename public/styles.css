@@ -2186,3 +2186,222 @@ body:not(.landing) .site-footer { margin-left: 232px; }
 
     body:not(.landing) .site-footer { margin-left: 0; }
 }
+
+/* ==========================================================================
+   R1 — Stima home: mode bars, battery gauge, action cards, three numbers.
+   ========================================================================== */
+
+#tabCalc { display: block; }
+#tabCalc > .sidebar { display: none; }
+#tabSetup { grid-column: 2; grid-row: 2; min-width: 0; }
+#tabSetup.hidden { display: none; }
+
+.stima-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: .2rem .15rem .1rem;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+.stima-head .card-title { font-size: 34px; line-height: 1.05; }
+.stima-head .card-subtitle { margin-top: .25rem; font-size: 13px; color: var(--muted); }
+.stima-head .summary-item {
+    padding: .35rem .7rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: none;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.stima-coach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+    padding: .5rem .75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--brand);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow);
+    font-size: 12.5px;
+    color: var(--muted);
+}
+.stima-coach b { color: var(--ink); font-weight: 650; }
+.coach-step {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .22rem .6rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.coach-step:hover { border-color: var(--accent); color: var(--ink); }
+.coach-step.done { background: var(--accent-soft); border-color: transparent; color: var(--ink); font-weight: 600; }
+.coach-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex: 0 0 auto; }
+.coach-step.done .coach-dot { background: var(--accent); }
+.coach-x { margin-left: auto; border: 0; background: none; color: var(--hint); font-size: 12px; cursor: pointer; }
+
+.stima-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 1rem; align-items: start; }
+.stima-card-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.stima-card-title { font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.stima-ico { width: 21px; height: 21px; flex: 0 0 auto; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+html[data-theme="dark"] .stima-ico { stroke: var(--lime, var(--brand)); }
+
+.stima-mode {
+    display: grid;
+    grid-template-columns: 22px 72px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .65rem;
+    width: 100%;
+    padding: .55rem 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    --mc: var(--mode-eco);
+}
+.stima-modes .stima-mode:nth-of-type(1) { border-top: 0; }
+.stima-mode[data-mode="eco"] { --mc: var(--mode-eco); }
+.stima-mode[data-mode="auto"] { --mc: var(--mode-auto); }
+.stima-mode[data-mode="trail"] { --mc: var(--mode-trail); }
+.stima-mode[data-mode="turbo"] { --mc: var(--mode-turbo); }
+.stima-mode:hover { background: var(--surface-2); }
+.stima-mode-ico { width: 20px; height: 20px; fill: none; stroke: var(--mc); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.stima-mode-name { font-size: 11.5px; font-weight: 700; letter-spacing: .07em; color: var(--mc); }
+.stima-bar { height: 9px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.stima-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--mc); }
+.stima-val { text-align: right; line-height: 1.15; }
+.stima-val b { display: block; font-family: var(--serif); font-size: 19px; font-weight: 600; color: var(--ink); }
+.stima-val span { font-size: 11.5px; color: var(--hint); }
+
+.stima-battery { text-align: center; }
+.stima-gauge {
+    width: 168px;
+    height: 168px;
+    margin: .4rem auto .55rem;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent) 0 100%, var(--border) 0);
+    display: grid;
+    place-items: center;
+    position: relative;
+}
+.stima-gauge::before { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: var(--surface); }
+.stima-gauge-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .1rem; color: var(--accent); }
+.stima-gauge-in b { font-family: var(--serif); font-size: 34px; font-weight: 600; line-height: 1; }
+.stima-gauge-in span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--hint); }
+.stima-gauge-sub b { display: block; font-size: 16px; color: var(--ink); }
+.stima-gauge-sub span { font-size: 12px; color: var(--hint); }
+
+.stima-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+.stima-action { display: flex; flex-direction: column; gap: .6rem; }
+.stima-action .cta { margin-top: auto; }
+.stima-map { height: 110px; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.stima-map svg { display: block; width: 100%; height: 100%; }
+.stima-spark { height: 88px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: flex-end; padding: .4rem; }
+.stima-spark svg { width: 100%; height: 100%; }
+.stima-stats { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: 12.5px; color: var(--muted); }
+.stima-stats span { display: inline-flex; align-items: center; gap: .35rem; }
+.stima-stats b { color: var(--ink); font-weight: 650; }
+.stima-stats svg { width: 15px; height: 15px; fill: none; stroke: var(--hint); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    width: 100%;
+    min-height: 46px;
+    padding: .55rem .85rem;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 650;
+    cursor: pointer;
+}
+.cta:hover { background: var(--accent-hover); }
+html[data-theme="dark"] .cta { background: var(--lime, var(--brand)); color: #12200F; }
+
+.stima-details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.stima-details-sum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    padding: .85rem 1rem;
+    font-size: 11.5px;
+    font-weight: 750;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+}
+.stima-details-sum::-webkit-details-marker { display: none; }
+.stima-details-chev { transition: transform .15s ease; }
+.stima-details[open] .stima-details-chev { transform: rotate(90deg); }
+.stima-details .chart-card { border: 0; box-shadow: none; background: transparent; padding-top: 0; }
+
+.mode-dialog {
+    width: min(520px, 94vw);
+    max-height: 90vh;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+}
+.mode-dialog::backdrop { background: rgba(20, 37, 27, .45); }
+.mode-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .9rem 1.05rem .5rem; }
+.mode-dialog-head .card-title { font-size: 24px; }
+.mode-dialog-head .card-title::before { content: ""; display: inline-block; width: 3px; height: 18px; margin-right: .55rem; border-radius: 2px; background: var(--mc, var(--accent)); vertical-align: -2px; }
+.mode-dialog[data-mode="eco"] { --mc: var(--mode-eco); }
+.mode-dialog[data-mode="auto"] { --mc: var(--mode-auto); }
+.mode-dialog[data-mode="trail"] { --mc: var(--mode-trail); }
+.mode-dialog[data-mode="turbo"] { --mc: var(--mode-turbo); }
+.mode-dialog-body { display: flex; flex-direction: column; gap: .55rem; padding: .2rem 1.05rem 1.05rem; }
+.mode-dialog-body .hint { margin: 0 0 .2rem; }
+.mode-number { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.mode-number span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mode-number b { font-family: var(--serif); font-size: 24px; font-weight: 600; color: var(--ink); }
+.mode-extra { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .8rem; padding-top: .2rem; font-size: 12px; color: var(--muted); }
+.mode-extra span { display: flex; justify-content: space-between; gap: .4rem; }
+.mode-extra b { color: var(--ink); font-weight: 650; }
+
+.setup-workspace { width: 100%; max-width: 760px; margin: 0 auto; }
+.setup-body .sidebar { position: static; max-height: none; overflow: visible; border: 0; background: transparent; }
+.setup-body .sidebar-body { padding: 0; gap: 1rem; }
+.setup-body .sidebar-links { justify-content: flex-start; padding: .4rem 0; }
+.setup-head { display: flex; flex-direction: column; gap: .2rem; padding: .2rem .1rem .3rem; }
+.page-title { font-family: var(--serif); font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.page-sub { font-size: 13px; color: var(--muted); }
+
+@media (max-width: 1023px) {
+    #tabSetup { grid-column: 1; grid-row: 2; }
+    .stima-head .card-title { font-size: 28px; }
+    .stima-grid, .stima-actions { grid-template-columns: 1fr; }
+    .stima-gauge { width: 140px; height: 140px; }
+    .stima-mode { grid-template-columns: 20px 58px minmax(0, 1fr) auto; gap: .5rem; }
+    .stima-val b { font-size: 16px; }
+    .setup-workspace { max-width: none; }
+    .mode-extra { grid-template-columns: 1fr; }
+}

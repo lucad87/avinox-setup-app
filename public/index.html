@@ -64,6 +64,10 @@
                     <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h5a4 4 0 0 1 0 8h-2a4 4 0 0 0 0 8h5"/></svg>
                     <span data-i18n="nav.percorso">Route</span>
                 </button>
+                <button id="tabSetupBtn" type="button" class="rail-item" data-tab="setup" role="tab" aria-selected="false" aria-controls="tabSetup" onclick="switchTab('setup')">
+                    <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.5a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.5h4.4l.4-2.5a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>
+                    <span data-i18n="nav.setup">Setup</span>
+                </button>
             </nav>
             <div class="rail-spacer"></div>
             <div class="rail-tools">
@@ -103,9 +107,9 @@
                 <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h5a4 4 0 0 1 0 8h-2a4 4 0 0 0 0 8h5"/></svg>
                 <span data-i18n="nav.percorso">Route</span>
             </button>
-            <button id="mGuideBtn" type="button" class="dock-item">
-                <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-                <span data-i18n="nav.guide">Guide</span>
+            <button id="mTabSetupBtn" type="button" class="dock-item" data-tab="setup" onclick="switchTab('setup')">
+                <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.5a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.5h4.4l.4-2.5a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>
+                <span data-i18n="nav.setup">Setup</span>
             </button>
         </nav>
 
@@ -256,19 +260,107 @@
                         </div>
                     </aside>
 
-                    <div class="summary-bar">
+                    <div class="summary-bar stima-head">
                         <div>
-                            <h2 class="card-title" data-i18n="summary.title">Your Avinox setup</h2>
-                            <p class="card-subtitle" data-i18n="summary.subtitle">Copy these exact values into your DJI Avinox mobile application</p>
+                            <h2 class="card-title" data-i18n="stima.title">Your estimate</h2>
+                            <p class="card-subtitle" id="stimaSubtitle">M2S · 800 Wh · Updated now</p>
                         </div>
                         <span id="sysWeight" class="summary-item" aria-live="polite">Total Weight: -- kg</span>
                     </div>
 
+                    <div id="stimaCoach" class="stima-coach hidden">
+                        <b data-i18n="stima.coach.title">First time?</b>
+                        <button type="button" class="coach-step" data-coach="1"><span class="coach-dot" aria-hidden="true"></span><span data-i18n="stima.coach.step1">1 Set up your bike</span></button>
+                        <button type="button" class="coach-step" data-coach="2"><span class="coach-dot" aria-hidden="true"></span><span data-i18n="stima.coach.step2">2 Copy the three numbers</span></button>
+                        <button type="button" class="coach-step" data-coach="3"><span class="coach-dot" aria-hidden="true"></span><span data-i18n="stima.coach.step3">3 Load a ride</span></button>
+                        <button type="button" id="coachDismiss" class="coach-x" aria-label="Dismiss">✕</button>
+                    </div>
+
+                    <div class="stima-grid">
+                        <section class="card stima-modes">
+                            <div class="stima-card-head">
+                                <svg class="stima-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="17" height="9" rx="2.2"/><path d="M21.5 11v3"/><rect x="5" y="10.3" width="9" height="4.4" rx="1" fill="currentColor" stroke="none"/></svg>
+                                <h2 class="stima-card-title" data-i18n="stima.modes">Range by mode</h2>
+                            </div>
+                            <button type="button" class="stima-mode" data-mode="eco">
+                                <svg class="stima-mode-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 1 9-4 15-11 15"/><path d="M5 19c2-4 5-7 9-9"/></svg>
+                                <span class="stima-mode-name">ECO</span>
+                                <span class="stima-bar"><i data-bar="eco"></i></span>
+                                <span class="stima-val"><b id="stimaEcoKm">—</b><span id="stimaEcoWh">—</span></span>
+                            </button>
+                            <button type="button" class="stima-mode" data-mode="auto">
+                                <svg class="stima-mode-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.5a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.5h4.4l.4-2.5a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>
+                                <span class="stima-mode-name">AUTO</span>
+                                <span class="stima-bar"><i data-bar="auto"></i></span>
+                                <span class="stima-val"><b id="stimaAutoKm">—</b><span id="stimaAutoWh">—</span></span>
+                            </button>
+                            <button type="button" class="stima-mode" data-mode="trail">
+                                <svg class="stima-mode-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 7-14 4 8 2-3 5 9H3Z"/></svg>
+                                <span class="stima-mode-name">TRAIL</span>
+                                <span class="stima-bar"><i data-bar="trail"></i></span>
+                                <span class="stima-val"><b id="stimaTrailKm">—</b><span id="stimaTrailWh">—</span></span>
+                            </button>
+                            <button type="button" class="stima-mode" data-mode="turbo">
+                                <svg class="stima-mode-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+                                <span class="stima-mode-name">TURBO</span>
+                                <span class="stima-bar"><i data-bar="turbo"></i></span>
+                                <span class="stima-val"><b id="stimaTurboKm">—</b><span id="stimaTurboWh">—</span></span>
+                            </button>
+                        </section>
+                        <section class="card stima-battery">
+                            <div class="stima-card-head">
+                                <svg class="stima-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="17" height="9" rx="2.2"/><path d="M21.5 11v3"/><rect x="5" y="10.3" width="9" height="4.4" rx="1" fill="currentColor" stroke="none"/></svg>
+                                <h2 class="stima-card-title" data-i18n="stima.battery">Battery available</h2>
+                            </div>
+                            <div class="stima-gauge"><div class="stima-gauge-in"><b>100%</b><span data-i18n="stima.charge">charge</span></div></div>
+                            <div class="stima-gauge-sub"><b id="stimaPackWh">— Wh</b><span id="stimaPackNote" data-i18n="stima.initial">Initial estimate · bike setup</span></div>
+                        </section>
+                    </div>
+
+                    <div class="stima-actions">
+                        <section class="card stima-action">
+                            <div class="stima-card-head">
+                                <svg class="stima-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 1 9-4 15-11 15"/><path d="M5 19c2-4 5-7 9-9"/></svg>
+                                <h2 class="stima-card-title" data-i18n="stima.addRoute">Add a route</h2>
+                            </div>
+                            <div class="stima-map" aria-hidden="true">
+                                <svg viewBox="0 0 320 110" preserveAspectRatio="none">
+                                    <rect width="320" height="110" fill="#E3F0DD"/>
+                                    <path d="M0 78 Q60 58 110 70 T220 62 T320 40 V110 H0Z" fill="#CBD9E8" opacity=".85"/>
+                                    <path d="M42 82 C70 60 92 44 128 48 C164 52 170 76 208 66 C244 57 258 34 292 30" fill="none" stroke="#1E66B8" stroke-width="3.5" stroke-linecap="round"/>
+                                    <circle cx="128" cy="48" r="7" fill="#14532D"/><path d="M128 43v6" stroke="#D8F26A" stroke-width="2"/>
+                                </svg>
+                            </div>
+                            <div class="stima-stats">
+                                <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 7-14 4 8 2-3 5 9H3Z"/></svg><b id="stimaRouteKm">— km</b> <span data-i18n="stima.distance">distance</span></span>
+                                <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 7-14 4 8 2-3 5 9H3Z"/></svg><b id="stimaRouteHm">— m</b> <span data-i18n="stima.climb">climbing</span></span>
+                            </div>
+                            <button id="stimaAddRouteBtn" type="button" class="cta"><span data-i18n="actions.importGpx">Import GPX / KML</span><span aria-hidden="true">›</span></button>
+                        </section>
+                        <section class="card stima-action">
+                            <div class="stima-card-head">
+                                <svg class="stima-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+                                <h2 class="stima-card-title" data-i18n="stima.calibrate">Calibrate with your rides</h2>
+                            </div>
+                            <div class="stima-spark" aria-hidden="true">
+                                <svg viewBox="0 0 320 80" preserveAspectRatio="none"><polyline points="0,62 28,58 52,64 78,44 104,52 128,30 154,38 180,24 206,34 232,20 258,30 284,18 320,24" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linecap="round"/></svg>
+                            </div>
+                            <div class="stima-stats">
+                                <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3.2"/><circle cx="18" cy="17" r="3.2"/><path d="M6 17 9 8h5l4 9"/><path d="M9 8h3"/><path d="M12 8l2 9"/></svg><b id="stimaRides">0</b> <span data-i18n="stima.rides">rides</span></span>
+                                <span><b id="stimaHours">—</b> <span data-i18n="stima.hours">h</span></span>
+                                <span><b id="stimaRideKm">—</b> <span>km</span></span>
+                            </div>
+                            <button id="stimaCalibrateBtn" type="button" class="cta"><span data-i18n="actions.importProto">Import .proto</span><span aria-hidden="true">›</span></button>
+                        </section>
+                    </div>
+
                     <div id="calcWarnings"></div>
 
-                    <div class="result-grid cols-2" id="resultsGrid"></div>
+                    <div class="result-grid cols-2 hidden" id="resultsGrid"></div>
 
-                    <div class="chart-card">
+                    <details class="stima-details" id="stimaDetails">
+                        <summary class="stima-details-sum"><span data-i18n="stima.details">Details · Range &amp; Duration</span><span class="stima-details-chev" aria-hidden="true">▸</span></summary>
+                        <div class="chart-card">
                         <h3 class="chart-title" id="rangeChartTitle">Range &amp; Duration</h3>
                         <p class="hint chart-hint hidden" id="calibrationNote"></p>
                         <p class="legend chart-legend">
@@ -290,7 +382,8 @@
                             </div>
                         </div>
                         <p class="hint chart-hint">The grey bars are the DJI app defaults (ECO level 4 · 200 W, AUTO 7-11, TRAIL 9-11, TURBO level 13 · 1300 W) on the same rider model.</p>
-                    </div>
+                        </div>
+                    </details>
 
                     <div class="card calibration-status-card">
                         <div class="card-body kv-compact">
@@ -302,6 +395,19 @@
                         </div>
                     </div>
 
+                </div>
+            </main>
+        </div>
+
+        <!-- ============================== Setup ============================== -->
+        <div id="tabSetup" class="hidden">
+            <main class="workspace setup-workspace">
+                <div class="workspace-body setup-body">
+                    <header class="setup-head">
+                        <h1 class="page-title" data-i18n="setup.title">Setup</h1>
+                        <p class="page-sub" data-i18n="setup.subtitle">Bike, rider and riding style — everything the estimate is built on.</p>
+                    </header>
+                    <div id="setupMount"></div>
                 </div>
             </main>
         </div>
@@ -673,6 +779,27 @@
                 </div>
             </main>
         </div>
+
+        <!-- ============================== Mode detail ============================== -->
+        <dialog id="modeDialog" class="mode-dialog">
+            <div class="mode-dialog-head">
+                <h2 class="card-title" id="modeDialogTitle">ECO</h2>
+                <button type="button" id="modeDialogClose" class="mini-btn" aria-label="Close">✕</button>
+            </div>
+            <div class="mode-dialog-body">
+                <p class="hint" data-i18n="mode.hint">What to copy into the DJI Avinox app for this mode.</p>
+                <div class="mode-number"><span data-i18n="mode.level">Assist level</span><b id="modeLevel">—</b></div>
+                <div class="mode-number"><span data-i18n="mode.power">Max power</span><b id="modePower">—</b></div>
+                <div class="mode-number"><span data-i18n="mode.torque">Max torque</span><b id="modeTorque">—</b></div>
+                <button type="button" id="modeCopyBtn" class="cta"><span data-i18n="mode.copy">Copy the three numbers</span><span aria-hidden="true">⧉</span></button>
+                <div class="mode-extra">
+                    <span><span data-i18n="mode.overrun">Max overrun</span> <b id="modeOverrun">—</b></span>
+                    <span><span data-i18n="mode.start">Assist start</span> <b id="modeStart">—</b></span>
+                    <span><span data-i18n="mode.continued">Continued assist</span> <b id="modeContinued">—</b></span>
+                    <span><span data-i18n="mode.consumption">Consumption</span> <b id="modeConsumption">—</b></span>
+                </div>
+            </div>
+        </dialog>
 
         <!-- ============================== Knowledge Base ============================== -->
         <dialog id="tabGuide" class="kb-dialog">

@@ -2554,7 +2554,7 @@ function renderCalibrationReport(analysis) {
             /* The values went into the Tuner: take the user there and show
                which fields they landed in, or the click looks like nothing
                happened (the Tuner is another tab). */
-            switchTab('calc');
+            switchTab('setup');
             window.scrollTo({ top: 0, behavior: 'smooth' });
             [cadenceEl, powerEl].forEach((el) => {
                 const field = el.closest('.field') || el;
@@ -2814,7 +2814,7 @@ async function updateSetup() {
         const response = await axios.post('/api/calculate', data);
         const res = response.data;
         saveForm();
-        document.getElementById('sysWeight').innerText = 'Total Weight: ' + res.totalWeight + ' kg';
+        document.getElementById('sysWeight').innerText = (window.AvinoxI18n ? AvinoxI18n.t('stima.totalWeight') : 'Total Weight') + ': ' + res.totalWeight + ' kg';
         
         const modes = [
             { name: 'ECO', key: 'eco', val: parseFloat(data.ecoWkg), data: res.eco, desc: 'Maximum range baseline profile.' },
@@ -2882,6 +2882,8 @@ async function updateSetup() {
             res.stock || []
         );
         lastCalcRes = res;
+        if (typeof renderStima === 'function') renderStima(res);
+        if (typeof updateCoach === 'function') updateCoach();
         return res;
     } catch (err) {
         console.error(err);
@@ -3920,7 +3922,7 @@ window.addEventListener('DOMContentLoaded', () => {
     initDataTransfer();
     initPresetState();
     initTunerLiveInputs();
-    initWelcomeCard();
+    initStima();
     initSidebarLinks();
     /* Bring back what was loaded last time (IndexedDB), quietly: same load
        path, no notice, no "rides analyzed" dialog. */
@@ -4067,7 +4069,7 @@ function initRideSummaryDialog() {
             updateSetup();
         }
         close();
-        switchTab('calc');
+        switchTab('setup');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 }
@@ -4335,7 +4337,7 @@ function initKbDialog() {
         const bike = document.getElementById('bike');
         if (!bike) return;
         chip.innerText = 'Using ' + bike.value + ' · ' + selectedBatteryId() + ' ' + selectedBatteryWh() +
-            ' Wh — set in Engine Tuner';
+            ' Wh — set in Setup';
     };
     document.getElementById('bike').addEventListener('change', update);
     document.getElementById('battery').addEventListener('change', update);
@@ -4487,6 +4489,8 @@ function updateRouteLoadState() {
     const exportBtn = document.getElementById('exportGpxBtn');
     if (exportBtn) exportBtn.classList.toggle('hidden', !hasExportableTrack());
     surfaceOsmButtonState();
+    if (typeof renderStimaStats === 'function') renderStimaStats();
+    if (typeof updateCoach === 'function') updateCoach();
 }
 
 function initRouteSections() {
@@ -4769,10 +4773,191 @@ function initTunerLiveInputs() {
     });
 }
 
+/* ---- R1 Stima home: mode bars, battery gauge, three numbers dialog ---- */
+const STIMA_MODES = ['eco', 'auto', 'trail', 'turbo'];
+const MODE_LABELS = { eco: 'ECO', auto: 'AUTO', trail: 'TRAIL', turbo: 'TURBO' };
+const COACH_KEY = 'avinox-coach';
+let stimaModeOpen = 'eco';
+
+function stimaT(key, fallback) {
+    return (window.AvinoxI18n ? AvinoxI18n.t(key) : fallback);
+}
+
+function capMode(k) { return k.charAt(0).toUpperCase() + k.slice(1); }
+
+function renderStima(res) {
+    const r = res || lastCalcRes;
+    const sub = document.getElementById('stimaSubtitle');
+    if (sub) {
+        const bike = (document.getElementById('bike') || {}).value || '';
+        sub.textContent = bike + ' · ' + selectedBatteryId() + ' ' + selectedBatteryWh()
+            + ' Wh · ' + stimaT('stima.updated', 'Updated now');
+    }
+    const ranges = STIMA_MODES.map((k) => (r && r[k] ? Number(r[k].range) || 0 : 0));
+    const max = Math.max.apply(null, ranges.concat([1]));
+    STIMA_MODES.forEach((k) => {
+        const d = r && r[k];
+        const kmEl = document.getElementById('stima' + capMode(k) + 'Km');
+        const whEl = document.getElementById('stima' + capMode(k) + 'Wh');
+        const bar = document.querySelector('[data-bar="' + k + '"]');
+        if (kmEl) kmEl.textContent = d ? d.range + ' km' : '—';
+        if (whEl) whEl.textContent = d ? '~' + d.whPerKm + ' Wh/km' : '—';
+        if (bar) bar.style.width = d ? Math.max(6, Math.round((Number(d.range) || 0) / max * 100)) + '%' : '0%';
+    });
+    const pack = selectedBatteryWh();
+    const packEl = document.getElementById('stimaPackWh');
+    if (packEl) packEl.textContent = (pack || '—') + ' Wh';
+    const note = document.getElementById('stimaPackNote');
+    if (note) note.textContent = getCalibration()
+        ? stimaT('stima.calibrated', 'Calibrated on your rides')
+        : stimaT('stima.initial', 'Initial estimate · bike setup');
+    const weight = document.getElementById('sysWeight');
+    if (weight) {
+        weight.textContent = stimaT('stima.totalWeight', 'Total Weight') + ': '
+            + (r && r.totalWeight != null ? r.totalWeight : '--') + ' kg';
+    }
+    renderStimaStats();
+    updateCoach();
+}
+
+/* Action cards read the loaded state: route distance/climb, rides and hours.
+   Without files they stay honest (dashes, zero rides). */
+function renderStimaStats() {
+    const route = (typeof routeStats !== 'undefined' && routeStats && routeStats.ok) ? routeStats : null;
+    const kmEl = document.getElementById('stimaRouteKm');
+    if (kmEl) kmEl.textContent = route ? route.distanceKm.toFixed(1) + ' km' : '— km';
+    const hmEl = document.getElementById('stimaRouteHm');
+    if (hmEl) hmEl.textContent = route && route.elevationStatus === 'available'
+        ? '+' + Math.round(route.elevationGainM) + ' m' : '— m';
+    const rides = (typeof loadedRides !== 'undefined') ? loadedRides : [];
+    const nEl = document.getElementById('stimaRides');
+    const hEl = document.getElementById('stimaHours');
+    const rkEl = document.getElementById('stimaRideKm');
+    let km = 0;
+    let seconds = 0;
+    rides.forEach((r) => {
+        const last = r.samples && r.samples.length ? r.samples[r.samples.length - 1] : null;
+        km += Number(last && last.distanceKm) || 0;
+        seconds += Number(r.metadata && r.metadata.duration) || 0;
+    });
+    if (nEl) nEl.textContent = String(rides.length);
+    if (hEl) hEl.textContent = seconds ? (seconds / 3600).toFixed(1) : '—';
+    if (rkEl) rkEl.textContent = km ? Math.round(km) + ' km' : '—';
+}
+
+function coachFlags() {
+    try { return JSON.parse(localStorage.getItem(COACH_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function setCoachFlag(name, value) {
+    const flags = coachFlags();
+    flags[name] = value;
+    try { localStorage.setItem(COACH_KEY, JSON.stringify(flags)); } catch (e) { /* ignore */ }
+    updateCoach();
+}
+
+function updateCoach() {
+    const el = document.getElementById('stimaCoach');
+    if (!el) return;
+    const flags = coachFlags();
+    const done = {
+        1: !!lastCalcRes,
+        2: !!flags.copied,
+        3: !!((typeof routeStats !== 'undefined' && routeStats && routeStats.ok)
+            || (typeof loadedRides !== 'undefined' && loadedRides.length))
+    };
+    [1, 2, 3].forEach((n) => {
+        const btn = el.querySelector('[data-coach="' + n + '"]');
+        if (btn) btn.classList.toggle('done', !!done[n]);
+    });
+    el.classList.toggle('hidden', !!flags.dismissed || (done[1] && done[2] && done[3]));
+}
+
+function openModeDialog(mode) {
+    const res = lastCalcRes;
+    if (!res || !res[mode]) return;
+    stimaModeOpen = mode;
+    const d = res[mode];
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    set('modeDialogTitle', MODE_LABELS[mode]);
+    set('modeLevel', d.level);
+    set('modePower', d.watts);
+    set('modeTorque', d.torque);
+    set('modeOverrun', d.maxOverrun);
+    set('modeStart', d.assistStart);
+    set('modeContinued', d.continuedAssist);
+    set('modeConsumption', '~' + d.whPerKm + ' Wh/km');
+    const dlg = document.getElementById('modeDialog');
+    if (dlg) {
+        dlg.setAttribute('data-mode', mode);
+        if (typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+    }
+}
+
+function copyModeNumbers() {
+    const res = lastCalcRes;
+    if (!res || !res[stimaModeOpen]) return;
+    const d = res[stimaModeOpen];
+    const bike = (document.getElementById('bike') || {}).value || 'Avinox';
+    copyText([
+        MODE_LABELS[stimaModeOpen] + ' — ' + bike,
+        'Assist level: ' + d.level,
+        'Max power: ' + d.watts,
+        'Max torque: ' + d.torque
+    ].join('\n'), document.getElementById('modeCopyBtn'));
+    setCoachFlag('copied', true);
+}
+
+function initStima() {
+    document.querySelectorAll('.stima-mode').forEach((btn) => {
+        btn.addEventListener('click', () => openModeDialog(btn.getAttribute('data-mode')));
+    });
+    const input = document.getElementById('routeFileInput');
+    ['stimaAddRouteBtn', 'stimaCalibrateBtn'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn && input) btn.addEventListener('click', () => input.click());
+    });
+    document.querySelectorAll('[data-coach]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const n = btn.getAttribute('data-coach');
+            if (n === '1') switchTab('setup');
+            else if (n === '2') openModeDialog('eco');
+            else if (n === '3' && input) input.click();
+        });
+    });
+    const dismiss = document.getElementById('coachDismiss');
+    if (dismiss) dismiss.addEventListener('click', () => setCoachFlag('dismissed', true));
+
+    const dlg = document.getElementById('modeDialog');
+    const close = document.getElementById('modeDialogClose');
+    if (close && dlg) close.addEventListener('click', () => dlg.close());
+    const copy = document.getElementById('modeCopyBtn');
+    if (copy) copy.addEventListener('click', copyModeNumbers);
+
+    const details = document.getElementById('stimaDetails');
+    if (details) {
+        details.addEventListener('toggle', () => {
+            if (!details.open) return;
+            requestAnimationFrame(() => {
+                if (rangeChartInstance) rangeChartInstance.resize();
+                if (runtimeChartInstance) runtimeChartInstance.resize();
+            });
+        });
+    }
+
+    document.addEventListener('avinox:lang', () => {
+        renderStima(lastCalcRes);
+        if (dlg && dlg.open) openModeDialog(stimaModeOpen);
+    });
+    updateCoach();
+    renderStimaStats();
+}
+
 function switchTab(tabName) {
     const views = {
         calc: document.getElementById('tabCalc'),
-        route: document.getElementById('tabRoute')
+        route: document.getElementById('tabRoute'),
+        setup: document.getElementById('tabSetup')
     };
 
     Object.keys(views).forEach((key) => {
@@ -4804,6 +4989,12 @@ function initShell() {
     const menu = document.getElementById('mobileMenu');
     const more = document.getElementById('moreBtn');
     const langBtn = document.getElementById('langToggle');
+
+    /* R1: the rider form moves to its own Setup screen; the Stima home keeps
+       only the results. The DOM IDs do not change. */
+    const sidebar = document.querySelector('#tabCalc > .sidebar');
+    const setupMount = document.getElementById('setupMount');
+    if (sidebar && setupMount) setupMount.appendChild(sidebar);
 
     if (actions && rail && menu) {
         const desktop = window.matchMedia('(min-width: 1024px)');
