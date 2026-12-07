@@ -3453,7 +3453,17 @@ function renderRouteModes(res) {
                         class="mini-btn copy-btn">Copy</button>
                 </div>`).join('');
 
-            notes.innerHTML = (res.notes || []).map((n) => '<p>· ' + escapeHtml(n) + '</p>').join('');
+            const modeNotes = res.notes || [];
+            if (modeNotes.length) {
+                notes.classList.remove('hidden');
+                notes.innerHTML = '<p class="route-notes-title">Why these modes</p>'
+                    + '<ul class="route-notes-list">'
+                    + modeNotes.map((n) => '<li>' + escapeHtml(n) + '</li>').join('')
+                    + '</ul>';
+            } else {
+                notes.classList.add('hidden');
+                notes.innerHTML = '';
+            }
 
             const modesState = document.getElementById('routeModesState');
             if (modesState) {
@@ -3587,13 +3597,22 @@ function renderModeWaypoints() {
     }
     const tunerReady = !!tunerModesForWaypoints();
     const byTuner = waypointNaming === 'tuner' && tunerReady;
-    const naming = '<p class="hint waypoint-naming">Alerts name '
-        + '<label><input type="radio" name="waypointNaming" value="tuner"' + (byTuner ? ' checked' : '') + (tunerReady ? '' : ' disabled') + '> '
-        + 'the Tuner modes (ECO / AUTO / TRAIL / TURBO as set in the Avinox app)</label> '
-        + '<label><input type="radio" name="waypointNaming" value="route"' + (byTuner ? '' : ' checked') + '> '
-        + 'the custom route modes above</label>'
-        + (tunerReady ? '' : ' <span class="hint">· run the Tuner to name ECO / AUTO / TRAIL / TURBO</span>')
-        + '</p>';
+    const changes = plan.waypoints.length - 1;
+    const changesLabel = changes === 0
+        ? 'No mode changes'
+        : changes + (changes === 1 ? ' mode change' : ' mode changes');
+    const naming = '<fieldset class="waypoint-naming">'
+        + '<legend>Name the alerts with</legend>'
+        + '<label class="waypoint-option' + (tunerReady ? '' : ' is-disabled') + '">'
+        + '<input type="radio" name="waypointNaming" value="tuner"' + (byTuner ? ' checked' : '') + (tunerReady ? '' : ' disabled') + '>'
+        + '<span><strong>Tuner modes</strong><span class="hint">ECO / AUTO / TRAIL / TURBO, as set in the Avinox app</span></span>'
+        + '</label>'
+        + '<label class="waypoint-option">'
+        + '<input type="radio" name="waypointNaming" value="route"' + (byTuner ? '' : ' checked') + '>'
+        + '<span><strong>Custom route modes</strong><span class="hint">The modes proposed for this route</span></span>'
+        + '</label>'
+        + (tunerReady ? '' : '<p class="hint waypoint-naming-note">Run the Tuner to name the ECO / AUTO / TRAIL / TURBO alerts.</p>')
+        + '</fieldset>';
     const pct = (p) => (Number.isFinite(p) ? '~' + Math.max(0, Math.round(p)) + '%' : '—');
     const range = (w) => AvinoxWaypoints.rangeText(w.batteryPct, w.batteryLow, w.batteryHigh);
     const climbText = (c) => 'Climb: ' + c.distanceKm.toFixed(1) + ' km, +' + Math.round(c.gainM) + ' m, avg ' + c.averageGrade.toFixed(1) + '%';
@@ -3608,13 +3627,18 @@ function renderModeWaypoints() {
         + '<td><span class="kb-mode-name">' + escapeHtml(w.mode.label) + '</span><div class="kb-subtitle">' + escapeHtml(what(w)) + '</div></td>'
         + '<td>' + escapeHtml(range(w)) + '</td>'
         + '</tr>').join('');
-    const changes = plan.waypoints.length - 1;
     box.classList.remove('hidden');
-    box.innerHTML = naming + '<p class="hint"><strong>On the trail:</strong> ' + changes + (changes === 1 ? ' mode change' : ' mode changes')
-        + ' from the start. <strong>Export GPX with mode alerts</strong> (step 1) writes them as waypoints: import the file in Wikiloc, Komoot '
-        + 'or any navigation app that alerts at waypoints, and at each one your phone or watch names the mode to switch to '
-        + 'and the battery to expect there, counting from a full pack. Expected at the finish: ' + escapeHtml(AvinoxWaypoints.rangeText(plan.finishPct, plan.finishLow, plan.finishHigh)) + '.</p>'
-        + '<div class="kb-table-wrap"><table class="kb-table"><thead><tr>'
+    box.innerHTML = '<div class="waypoint-head">'
+        + '<h3 class="waypoint-title">Mode alerts on the trail</h3>'
+        + '<span class="badge badge-soft">' + changesLabel + '</span>'
+        + '</div>'
+        + '<p class="waypoint-lead">Export GPX with mode alerts writes one waypoint per mode change. '
+        + 'Wikiloc, Komoot and similar apps alert you at each one: your phone or watch names the mode to switch to '
+        + 'and the battery to expect there, counting from a full pack.</p>'
+        + '<p class="waypoint-finish">Expected at the finish: <strong>'
+        + escapeHtml(AvinoxWaypoints.rangeText(plan.finishPct, plan.finishLow, plan.finishHigh)) + '</strong></p>'
+        + naming
+        + '<div class="kb-table-wrap waypoint-table"><table class="kb-table"><thead><tr>'
         + '<th>At</th><th>Mode</th><th>Battery</th>'
         + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
         + (plan.notes || []).map((n) => '<p class="hint">· ' + escapeHtml(n) + '</p>').join('');
