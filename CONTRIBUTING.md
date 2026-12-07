@@ -4,6 +4,17 @@ Thanks for wanting to help. This is a small, opinionated project: a free, indepe
 companion for DJI Avinox riders. A few rules keep it maintainable — and keep you out of
 review loops.
 
+## Public base and hosted overlay
+
+This repository is the MIT-licensed **open-source base**. The hosted app at
+https://avinox-calculator.lucad.cloud/ adds an optional Avinox cloud import, signing keys and
+deployment code; that overlay lives in a private repository and is not part of this repo.
+
+- Do not add cloud credentials, private endpoints, keys or private files here.
+- The local-file workflow is the public one: `.gpx`, `.kml` and `.proto` are parsed on the device.
+- Shared features follow the public-first flow in `docs/PUBLIC-SYNC.md`: open the PR here first;
+  the hosted build merges it and adds its private overlay.
+
 ## The basics
 
 1. **Fork** the repo, then branch **from `master`**: `git checkout -b feat/<short-name> master`.
@@ -38,7 +49,9 @@ npm test         # the whole test suite
 
 ## Privacy is not negotiable
 
-Everything runs **on the device**. Files are never uploaded.
+Everything in this repository runs **on the device**. Files are never uploaded.
+The hosted app's optional cloud import is not part of this repository; when it is used, it is an
+explicit action with its own privacy note.
 
 - No analytics, no tracking, no phone-home calls.
 - If a feature must use the network, it happens **only after a click**, and the UI says

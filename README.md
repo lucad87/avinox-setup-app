@@ -8,6 +8,16 @@ salite ha, e come impostare le modalità su misura.
 
 **Live:** https://avinox-calculator.lucad.cloud/ · **Tour:** https://avinox-calculator.lucad.cloud/welcome
 
+> **Repo pubblico e versione hosted.** Questo repository è la base open source di Avinox Calc.
+> La versione hosted include in più l'import cloud Avinox e alcune parti server, mantenute in un
+> repository privato. La base pubblica resta MIT e funziona con file locali. Motivi e confine:
+> [docs/WHY-PRIVATE.md](docs/WHY-PRIVATE.md) · regole di allineamento:
+> [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
+>
+> **Stato del codice pubblico:** la base è ferma alla 2.0.0; M1, modalità selezionabili e
+> Routes & Calibration sono nella versione hosted e verranno sincronizzate nel pubblico secondo
+> `docs/PUBLIC-SYNC.md`.
+
 ## Le due schede
 
 **Tuner — come si configura la bici.** Bici e pacco batteria, peso ciclista e bici, cadenza e
@@ -31,6 +41,21 @@ blocchi richiudibili con la cifra chiave nell'intestazione; verdetto e consumo r
 visibili. L'analisi legge i valori del Tuner e li segue: se cambi peso, cadenza o potenza nel
 Tuner, viene ricalcolata da sola.
 
+### Novità nella versione hosted
+
+- Supporto al motore **M1** e stime aggiornate per il pacco da **700 Wh**.
+- **Modalità di assistenza selezionabili**: cliccando le card si include o esclude una modalità,
+  con almeno una attiva; stime e distribuzione del percorso si adattano. Design in
+  [docs/MODE-FILTER-PLAN.md](docs/MODE-FILTER-PLAN.md).
+- **Routes & Calibration**: due viste, **Plan a route** e **Rides**, con **Expand all /
+  Collapse all**; la calibrazione è in fondo a Rides e il dettaglio del giro mostra misurato vs
+  modello. Design in [docs/ROUTE-UI-REFACTOR.md](docs/ROUTE-UI-REFACTOR.md).
+- **Import cloud Avinox opzionale**, mantenuto nell'overlay privato: la base pubblica non lo
+  include.
+
+Il codice condiviso di queste funzioni verrà allineato al repo pubblico; lo stato e le regole
+sono in [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
+
 ### Affidabilità dei numeri
 
 - **Consumo reale:** dai giri caricati l'app misura il Wh/km del motore e ne ricava un fattore
@@ -46,10 +71,14 @@ Tuner, viene ricalcolata da sola.
 
 ### Dati e privacy
 
-Tutto viene elaborato **sul dispositivo**: i file non vengono mai caricati da nessuna parte.
-Unica eccezione, che avvii tu: il pulsante **Read the surface from OpenStreetMap** invia a
-OpenStreetMap le coordinate campionate del percorso o della registrazione caricati (non il file),
-per la singola richiesta che legge il fondo delle vie lungo la traccia.
+Nella base pubblica tutto viene elaborato **sul dispositivo**: i file non vengono mai caricati da
+nessuna parte. Unica eccezione, che avvii tu: il pulsante **Read the surface from OpenStreetMap**
+invia a OpenStreetMap le coordinate campionate del percorso o della registrazione caricati (non il
+file), per la singola richiesta che legge il fondo delle vie lungo la traccia.
+
+La versione hosted aggiunge l'**import cloud Avinox opzionale**, mantenuto nell'overlay privato:
+quando lo usi, email e password vengono inviate al server e inoltrate ad Avinox, senza essere
+salvate. Questa base pubblica non include quella funzione.
 Percorsi e registrazioni caricati restano sul dispositivo (IndexedDB) e vengono ripristinati alla
 visita successiva. Nell'header: **Export** (un file JSON con i file caricati e la calibrazione),
 **Import** (per rimetterli, anche su un altro browser) e **Clear all data** (cancella tutto:
@@ -116,6 +145,15 @@ modes the terrain calls for.
 
 **Live:** https://avinox-calculator.lucad.cloud/ · **Tour:** https://avinox-calculator.lucad.cloud/welcome
 
+> **Public repo and hosted app.** This repository is the open-source base of Avinox Calc. The
+> hosted app adds the Avinox cloud import and some server-side pieces, maintained in a private
+> repository. The public base remains MIT and works with local files. Reasons and boundary:
+> [docs/WHY-PRIVATE.md](docs/WHY-PRIVATE.md) · sync rules:
+> [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
+>
+> **Public code status:** the base is at 2.0.0; M1, selectable modes and Routes & Calibration are
+> in the hosted app and will be synced here according to `docs/PUBLIC-SYNC.md`.
+
 ## The two tabs
 
 **Tuner — how the bike is set up.** Bike and battery pack, rider and bike weight, cadence and rider
@@ -139,6 +177,21 @@ blocks whose header carries the key figure; the verdict and the consumption stay
 analysis reads the Tuner's values and follows them: change weight, cadence or rider power there and
 it recalculates by itself.
 
+### What's new in the hosted app
+
+- **M1** motor support and updated estimates for the **700 Wh** pack.
+- **Selectable assist modes**: click a card to include or exclude a mode, with at least one active;
+  the estimates and the route distribution follow the selection. Design in
+  [docs/MODE-FILTER-PLAN.md](docs/MODE-FILTER-PLAN.md).
+- **Routes & Calibration**: two views, **Plan a route** and **Rides**, with **Expand all /
+  Collapse all**; calibration sits at the bottom of Rides and the selected ride shows measured vs
+  model. Design in [docs/ROUTE-UI-REFACTOR.md](docs/ROUTE-UI-REFACTOR.md).
+- **Optional Avinox cloud import**, maintained in the private overlay: the public base does not
+  include it.
+
+The shared code for these features will be synced into the public repo; state and rules are in
+[docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
+
 ### How trustworthy the numbers are
 
 - **Real consumption:** from the loaded rides the app measures the motor Wh/km and derives a
@@ -154,10 +207,14 @@ it recalculates by itself.
 
 ### Data and privacy
 
-Everything is processed **on the device**: the files are never uploaded anywhere.
-One exception, started by you: the **Read the surface from OpenStreetMap** button sends the
-sampled coordinates of the loaded route or recording (not the file) to OpenStreetMap, for the
+In this public base, everything is processed **on the device**: the files are never uploaded
+anywhere. One exception, started by you: the **Read the surface from OpenStreetMap** button sends
+the sampled coordinates of the loaded route or recording (not the file) to OpenStreetMap, for the
 single request that reads the surface of the ways along the track.
+
+The hosted app adds an **optional Avinox cloud import**, maintained in the private overlay: when
+used, the email and password go to the server and are forwarded to Avinox without being stored.
+This public base does not include that feature.
 Loaded routes and recordings stay on the device (IndexedDB) and are restored on the next visit. In the header:
 **Export** (one JSON file with the loaded files plus the calibration), **Import** (to restore them,
 on another browser too) and **Clear all data** (removes files, calibration and saved settings).
@@ -214,5 +271,6 @@ Released under the [MIT License](LICENSE) — © 2026 Luca Donnaloia.
 If you reuse or fork this project, keep the copyright notice and consider crediting
 [Avinox Calc](https://avinox-calculator.lucad.cloud/).
 
-The MIT license covers the code. The Avinox Calc name and logo are not part of
-it: forks are welcome — under a different name.
+The MIT license covers this repository. The hosted cloud overlay is maintained separately and is
+not part of the public code. The Avinox Calc name and logo are not covered by the license: forks
+are welcome — under a different name.
