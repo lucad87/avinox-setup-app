@@ -37,7 +37,7 @@ sufficiente per usare l'app con file locali.
 
 ## Cosa non è incluso
 
-- `src/avinox-cloud.*` e le rotte `/api/cloud/*`;
+- `src/cloud/*` e le rotte `/api/cloud/*`;
 - chiavi Avinox, sessioni cloud, deploy, compose e runbook;
 - la documentazione operativa cloud.
 

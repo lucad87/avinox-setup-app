@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
 import path from 'path';
+import { registerOptionalRoutes } from './overlay';
 import {
     MODE_KEYS,
     MeasuredRides,
@@ -1033,6 +1034,8 @@ app.post('/api/route-modes', (req: Request, res: Response) => {
         notes
     });
 });
+
+registerOptionalRoutes(app);
 
 if (require.main === module) {
     const server = app.listen(port, () => {
