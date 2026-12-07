@@ -518,11 +518,14 @@
                             <button type="button" class="analysis-head" id="routeMapToggle"
                                 aria-expanded="false" aria-controls="routeMapBody">
                                 <span class="step-chevron" aria-hidden="true">▸</span>
-                                <span class="analysis-title">Route map</span>
-                                <span class="analysis-state" id="routeMapState"></span>
+                                <span class="analysis-title">Route map &amp; elevation profile</span>
+                                <span class="analysis-states">
+                                    <span class="analysis-state" id="routeMapState"></span>
+                                    <span class="analysis-state" id="elevationState"></span>
+                                </span>
                             </button>
                             <div class="analysis-body hidden" id="routeMapBody">
-                                <div class="route-map-card">
+                                <div class="route-map-card" id="routeMapBlock">
                                     <div class="map-frame">
                                         <div id="routeMap" class="route-map"></div>
                                         <div id="routeMapLegend" class="map-legend map-overlay map-overlay-bottomleft"></div>
@@ -530,18 +533,7 @@
                                     </div>
                                     <p class="hint">Coloured by gradient over <span id="routeMapWindow">25</span> m, the same measurement as the grade bars above. Hover the track for the exact point.</p>
                                 </div>
-                            </div>
-                        </div>
-
-                        <div id="elevationPanel" class="hidden">
-                            <div class="chart-card">
-                                <button type="button" class="analysis-head" id="elevationToggle"
-                                    aria-expanded="false" aria-controls="elevationBody">
-                                    <span class="step-chevron" aria-hidden="true">▸</span>
-                                    <span class="analysis-title">Elevation profile</span>
-                                    <span class="analysis-state" id="elevationState"></span>
-                                </button>
-                                <div class="analysis-body hidden" id="elevationBody">
+                                <div class="elevation-block" id="elevationBlock">
                                     <div class="chart-box">
                                         <div class="chart-area">
                                             <canvas id="elevationChart"></canvas>

@@ -1392,31 +1392,48 @@ function fitRouteMapBounds() {
     routeMapNeedsFit = false;
 }
 
+/* The map and the elevation profile are two halves of one card. It is shown
+   when at least one half has something to draw, and hidden when neither
+   does: a route without usable elevation shows no empty box. */
+function updateRouteMapPanelVisibility() {
+    const panel = document.getElementById('routeMapPanel');
+    if (!panel) return;
+    const mapBlock = document.getElementById('routeMapBlock');
+    const elevBlock = document.getElementById('elevationBlock');
+    const anyVisible = [mapBlock, elevBlock].some((el) => el && !el.classList.contains('hidden'));
+    panel.classList.toggle('hidden', !anyVisible);
+}
+
 /* Draw (or redraw) the planned route on its map. Only called for route
    files: a recording has its own map with the channel selector.
    `refit` re-frames the view: only when the ROUTE changed, not when the same
    route is re-analysed (a Tuner tweak must not throw away a pan/zoom). */
 function renderRouteMap(points, opts) {
     const refit = !!(opts && opts.refit);
-    const panel = document.getElementById('routeMapPanel');
+    const block = document.getElementById('routeMapBlock');
     const el = document.getElementById('routeMap');
-    if (!panel || !el || typeof maplibregl === 'undefined' || typeof AvinoxRoute === 'undefined') return;
+    const mapState = document.getElementById('routeMapState');
+    if (!block || !el || typeof maplibregl === 'undefined' || typeof AvinoxRoute === 'undefined') return;
     if (!points || points.length < 3 || !AvinoxRoute.computeGradeProfile) {
-        panel.classList.add('hidden');
+        block.classList.add('hidden');
+        if (mapState) mapState.innerText = '';
+        updateRouteMapPanelVisibility();
         return;
     }
 
     const profile = AvinoxRoute.computeGradeProfile(points);
     if (!profile.ok) {
-        /* No usable elevation: no honest colouring, so no map card. */
-        panel.classList.add('hidden');
+        /* No usable elevation: no honest colouring, so no map. */
+        block.classList.add('hidden');
+        if (mapState) mapState.innerText = '';
+        updateRouteMapPanelVisibility();
         return;
     }
-    panel.classList.remove('hidden');
+    block.classList.remove('hidden');
+    updateRouteMapPanelVisibility();
 
     routeCursorPoints = buildRouteCursorIndex(profile);
 
-    const mapState = document.getElementById('routeMapState');
     if (mapState) {
         mapState.innerText = (profile.distanceM / 1000).toFixed(1) + ' km · coloured by gradient';
     }
@@ -1512,12 +1529,15 @@ function destroyRouteMap() {
     if (routeMap) { routeMap.remove(); routeMap = null; }
     routeCursorPoints = [];
     setRouteCursor(null);
-    const panel = document.getElementById('routeMapPanel');
-    if (panel) panel.classList.add('hidden');
+    const block = document.getElementById('routeMapBlock');
+    if (block) block.classList.add('hidden');
+    updateRouteMapPanelVisibility();
     const legend = document.getElementById('routeMapLegend');
     if (legend) legend.innerHTML = '';
     const readout = document.getElementById('routeMapReadout');
     if (readout) readout.innerText = '';
+    const mapState = document.getElementById('routeMapState');
+    if (mapState) mapState.innerText = '';
 }
 
 /* ---- Route cursor: elevation profile <-> map -------------------------- */
@@ -1611,8 +1631,9 @@ function setRouteCursor(km) {
    stale is left behind when switching between a route file and a ride. */
 function hideElevationProfile() {
     if (elevationChartInstance) { elevationChartInstance.destroy(); elevationChartInstance = null; }
-    const panel = document.getElementById('elevationPanel');
-    if (panel) panel.classList.add('hidden');
+    const block = document.getElementById('elevationBlock');
+    if (block) block.classList.add('hidden');
+    updateRouteMapPanelVisibility();
     const state = document.getElementById('elevationState');
     if (state) state.innerText = '';
 }
@@ -3123,7 +3144,10 @@ async function handleRouteFile(file, opts) {
                 document.getElementById('geometryPanel').classList.add('hidden');
                 document.getElementById('geometryPicker').classList.add('hidden');
                 document.getElementById('fileSummary').classList.add('hidden');
-                document.getElementById('elevationPanel').classList.add('hidden');
+                destroyRouteMap();
+                const elevBlock = document.getElementById('elevationBlock');
+                if (elevBlock) elevBlock.classList.add('hidden');
+                updateRouteMapPanelVisibility();
                 setPlanStatus(err.message, 'error');
                 return;
             }
@@ -3702,11 +3726,14 @@ function renderFileSummary() {
 }
 
 function renderElevationChart(chosen) {
-    const panel = document.getElementById('elevationPanel');
+    const block = document.getElementById('elevationBlock');
     const note = document.getElementById('elevationNote');
+    const state = document.getElementById('elevationState');
 
     if (!routeStats || !routeStats.ok || routeStats.elevationStatus !== 'available') {
-        panel.classList.add('hidden');
+        block.classList.add('hidden');
+        if (state) state.innerText = '';
+        updateRouteMapPanelVisibility();
         return;
     }
 
@@ -3723,10 +3750,13 @@ function renderElevationChart(chosen) {
     });
 
     if (points.length < 2) {
-        panel.classList.add('hidden');
+        block.classList.add('hidden');
+        if (state) state.innerText = '';
+        updateRouteMapPanelVisibility();
         return;
     }
-    panel.classList.remove('hidden');
+    block.classList.remove('hidden');
+    updateRouteMapPanelVisibility();
 
             const ctx = document.getElementById('elevationChart').getContext('2d');
             if (elevationChartInstance) elevationChartInstance.destroy();
@@ -4428,6 +4458,9 @@ function clearRouteFile() {
     routeFileName = null;
     routePoints = [];
     destroyRouteMap();
+    const elevBlock = document.getElementById('elevationBlock');
+    if (elevBlock) elevBlock.classList.add('hidden');
+    updateRouteMapPanelVisibility();
     purgeStored(['route']);
     const summary = document.getElementById('fileSummary');
     if (summary) summary.innerHTML = '';
@@ -4466,7 +4499,7 @@ function resetApp() {
     if (missionResults) missionResults.classList.add('hidden');
     const missionEmpty = document.getElementById('missionEmpty');
     if (missionEmpty) missionEmpty.classList.remove('hidden');
-    ['routeAnalysis', 'routeModes', 'elevationPanel', 'fileSummary', 'geometryPanel', 'geometryPicker']
+    ['routeAnalysis', 'routeModes', 'fileSummary', 'geometryPanel', 'geometryPicker']
         .forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
     const verdict = document.getElementById('energyVerdict');
     if (verdict) { verdict.innerText = '--'; verdict.className = 'badge badge-soft'; }
@@ -4597,13 +4630,12 @@ const ROUTE_SECTIONS = {
        carries the figure that matters. */
     routeAnalysis: { card: 'routeAnalysis', toggle: 'routeAnalysisToggle', body: 'routeAnalysisBody' },
     routeMap: { card: 'routeMapPanel', toggle: 'routeMapToggle', body: 'routeMapBody' },
-    routeModes: { card: 'routeModes', toggle: 'routeModesToggle', body: 'routeModesBody' },
-    elevation: { card: 'elevationPanel', toggle: 'elevationToggle', body: 'elevationBody' }
+    routeModes: { card: 'routeModes', toggle: 'routeModesToggle', body: 'routeModesBody' }
 };
 
 /* Mirrors the order they appear in on the page: analysis, the modes it
-   proposes, then the map and the profile. */
-const ANALYSIS_SECTIONS = ['routeAnalysis', 'routeModes', 'routeMap', 'elevation'];
+   proposes, then the map with the profile. */
+const ANALYSIS_SECTIONS = ['routeAnalysis', 'routeModes', 'routeMap'];
 
 /* The expand/collapse-all button works on the view that is visible: the plan
    loader and its analysis on one side, the rides cards on the other. */
@@ -4661,7 +4693,7 @@ function refreshSizedWidgets() {
         try { routeMap.resize(); } catch (e) { /* ignore */ }
         if (routeMapNeedsFit) fitRouteMapBounds();
     }
-    if (elevationChartInstance && routeSectionOpen('elevation')) {
+    if (elevationChartInstance && routeSectionOpen('routeMap')) {
         try { elevationChartInstance.resize(); } catch (e) { /* ignore */ }
     }
     if (routeSectionOpen('rideData') && graphsOpen()) {

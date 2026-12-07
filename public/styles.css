@@ -160,6 +160,19 @@ a { color: var(--accent); }
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.analysis-states {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-width: 0;
+}
+.analysis-states:empty { display: none; }
+/* Map and profile share one head: when both carry a figure, separate them. */
+#routeMapState:not(:empty) + #elevationState:not(:empty)::before {
+    content: '·';
+    margin-right: .45rem;
+    color: var(--faint);
+}
 .analysis-body:not(.hidden) { display: flex; flex-direction: column; gap: .5rem; }
 
 /* Controlli sovrapposti alla mappa (dentro il blocco sticky, così restano a
@@ -1090,6 +1103,22 @@ a.btn { text-decoration: none; }
 
 /* Route Map (planned GPX/KML track, coloured by gradient) */
 .route-map-card { display: flex; flex-direction: column; gap: .5rem; }
+/* Map and elevation profile live in the same card: the profile follows the
+   map under a divider instead of opening as a second card. */
+#routeMapBody { gap: .9rem; }
+.elevation-block {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding-top: .9rem;
+    border-top: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+    /* The combined head carries two figures: on a phone they get their own
+       row under the title instead of squeezing both. */
+    #routeMapToggle { flex-wrap: wrap; row-gap: .15rem; }
+    #routeMapToggle .analysis-states { flex: 1 1 100%; padding-left: 1.15rem; }
+}
 /* Contenitore posizionato attorno alla sola mappa: gli overlay (legenda e
    readout) si ancorano alla mappa, non alla card che include anche la nota. */
 .map-frame { position: relative; }
