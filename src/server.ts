@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { registerOptionalRoutes } from './overlay';
 import {
@@ -25,9 +26,22 @@ import {
 export const app = express();
 const port = 3080;
 
+/* The footer shows the version; package.json is the single source. This
+   works both under ts-node (src/) and in the compiled dist/ build. */
+const appVersion = (() => {
+    try {
+        const raw = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8');
+        return JSON.parse(raw).version || 'dev';
+    } catch (e) {
+        return 'dev';
+    }
+})();
+
 app.use(express.json());
 // extensions: the landing page answers on /welcome as well as /welcome.html.
 app.use(express.static(path.join(__dirname, '../public'), { extensions: ['html'] }));
+
+app.get('/api/version', (_req: Request, res: Response) => res.json({ version: appVersion }));
 
 /* ==================================================================
  * AVINOX ASSIST MODEL — M2 / M2S ONLY

@@ -1,6 +1,6 @@
 # Avinox Calc — Roadmap
 
-Stato aggiornato: 2026-09-26 · versione corrente: **2.0.0** (in merge il refactor UI v2.1: due tab, Tuner + Route)
+Stato aggiornato: 2026-12-07 · versione corrente: **2.1.0** (M1, modalità selezionabili, Routes &amp; Calibration)
 
 > Questa roadmap copre la base pubblica. La base include M1, modalità selezionabili e Routes &
 > Calibration; l'import cloud opzionale resta nell'overlay privato della versione hosted. Vedi

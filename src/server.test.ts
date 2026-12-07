@@ -1,5 +1,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { AddressInfo } from 'net';
 import { Server } from 'http';
 import { app } from './server';
@@ -325,6 +327,14 @@ test('a calibration with a motor share puts the Tuner on the rides\' ground', as
     assert.equal(r.body.rangeModel.climbMPerKm, 34);
     assert.equal(r.body.rangeModel.anchor, 'rides');
     assert.equal(r.body.rangeModel.referenceWhPerKm, Math.round(10.6 / 0.8 * 10) / 10);
+});
+
+test('the app reports the version from package.json', async () => {
+    const res = await fetch(baseUrl + '/api/version');
+    assert.equal(res.status, 200);
+    const body = await res.json() as { version: string };
+    const pkg = JSON.parse(readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')) as { version: string };
+    assert.equal(body.version, pkg.version);
 });
 
 test('the landing page answers on /welcome', async () => {
