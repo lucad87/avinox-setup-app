@@ -210,6 +210,75 @@ test('Max Torque is sized for a 60 RPM climb', async () => {
     for (const k of ['eco', 'auto', 'trail', 'turbo']) assert.deepEqual(r.body[k].warnings, []);
 });
 
+test('the M1 profile uses the official limits and its own stock caps', async () => {
+    const r = await post('/api/calculate', { ...RIDER, bike: 'M1' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.bike.id, 'M1');
+    assert.equal(r.body.bike.maxTorque, 105);
+    assert.equal(r.body.bike.maxPower, 1000);
+    assert.equal(r.body.boost.torque, 120);
+    assert.equal(r.body.boost.power, 1000);
+    assert.equal(r.body.boost.fullPowerAvailable, true);
+    assert.equal(r.body.boost.fullPowerRequires, null);
+    assert.match(r.body.boost.note, /M1/);
+    assert.match(r.body.boost.note, /800 Wh/);
+    assert.equal(r.body.turbo.maxTorque, 105);
+    assert.equal(r.body.stock.length, 4);
+    for (const mode of r.body.stock) {
+        assert.ok(mode.maxPower <= 1000, `${mode.key}: ${mode.maxPower} W`);
+        assert.ok(mode.typicalPower <= 1000, `${mode.key}: ${mode.typicalPower} W`);
+        assert.ok(mode.whPerKm > 0);
+    }
+});
+
+test('the Tuner can be limited to the modes the rider actually uses', async () => {
+    const all = await post('/api/calculate', RIDER);
+    const limited = await post('/api/calculate', { ...RIDER, modes: ['eco', 'auto'] });
+    assert.equal(limited.status, 200);
+    assert.deepEqual(limited.body.selectedModes, ['eco', 'auto']);
+    assert.deepEqual(limited.body.stock.map((s: { key: string }) => s.key), ['eco', 'auto']);
+    assert.ok(limited.body.rangeBand);
+    assert.ok(limited.body.rangeBand.rangeMin <= limited.body.rangeBand.rangeMax);
+    assert.equal(limited.body.eco.range, all.body.eco.range);
+    assert.equal(limited.body.auto.range, all.body.auto.range);
+    assert.equal(limited.body.rangeBand.rangeMax, Math.max(limited.body.eco.range, limited.body.auto.range));
+    assert.equal(limited.body.rangeBand.rangeMin, Math.min(limited.body.eco.range, limited.body.auto.range));
+});
+
+test('the route energy does not depend on the selected modes', async () => {
+    const route = { ...RIDER, targetKm: 40, targetH_m: 800 };
+    const all = await post('/api/calculate-mission', route);
+    const limited = await post('/api/calculate-mission', { ...route, modes: ['eco', 'auto'] });
+    assert.equal(limited.status, 200);
+    assert.equal(limited.body.energy.estimated, all.body.energy.estimated);
+    assert.deepEqual(limited.body.selectedModes, ['eco', 'auto']);
+    assert.equal(limited.body.distribution.trail, 0);
+    assert.equal(limited.body.distribution.turbo, 0);
+    assert.equal(limited.body.distribution.eco + limited.body.distribution.auto, 100);
+});
+
+test('a steep route warns when the selected modes leave out TRAIL and TURBO', async () => {
+    const steep = {
+        ...RIDER, targetKm: 40, targetH_m: 1000,
+        gradeDistribution: { descent: 5, flat: 30, rolling: 20, climb: 15, steep: 20, extreme: 10 }
+    };
+    const all = await post('/api/route-modes', steep);
+    const limited = await post('/api/route-modes', { ...steep, modes: ['eco', 'auto'] });
+    assert.equal(limited.status, 200);
+    assert.ok(!all.body.notes.some((n: string) => n.includes('above the selected modes')));
+    assert.ok(limited.body.notes.some((n: string) => n.includes('above the selected modes')));
+    assert.deepEqual(limited.body.selectedModes, ['eco', 'auto']);
+});
+
+test('an empty mode selection is refused', async () => {
+    const tuner = await post('/api/calculate', { ...RIDER, modes: [] });
+    const mission = await post('/api/calculate-mission', {
+        ...RIDER, targetKm: 40, targetH_m: 500, modes: []
+    });
+    assert.equal(tuner.status, 400);
+    assert.equal(mission.status, 400);
+});
+
 test('below the climbing cadence the torque follows the rider cadence', async () => {
     const r = await post('/api/calculate', { ...RIDER, cadence: 50 });
     assert.equal(r.body.eco.maxTorque, 30);   // 150 W x 9.55 / 50 RPM = 28.7 Nm

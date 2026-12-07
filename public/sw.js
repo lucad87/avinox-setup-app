@@ -4,7 +4,7 @@
    Bump CACHE whenever the shell changes: it is what purges the previous
    copy on the next activation, so a device that was left on an older
    deploy cannot keep serving it. */
-const CACHE = 'avinox-calc-v14';
+const CACHE = 'avinox-calc-v23';
 const ASSETS = [
     '/',
     '/index.html',
@@ -21,7 +21,9 @@ const ASSETS = [
     '/welcome.js',
     '/manifest.webmanifest',
     '/assets/logo-full.png',
+    '/assets/logo-full-dark.png',
     '/assets/logo-mark.png',
+    '/assets/logo-mark-dark.png',
     '/assets/favicon-512.png'
 ];
 

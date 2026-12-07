@@ -82,7 +82,7 @@ test('the client and the server refuse the same low consumption', () => {
     assert.equal(constants.PLAUSIBLE_WH_PER_KM_MIN, model.PLAUSIBLE_WH_PER_KM_MIN);
 });
 
-const { describeAssistValues, rideEnergy: energyOf } = require('../public/ride-energy.js');
+const { assistName, describeAssistValues, rideEnergy: energyOf } = require('../public/ride-energy.js');
 
 /* 1 Hz at 3 m/s over flat, 5%, 10% and 15% stretches, one assist value
    throughout; `ratioAt(grade)` sets the motor/rider ratio. */
@@ -111,11 +111,16 @@ test('a mode whose ratio grows with the gradient is dynamic', () => {
     assert.equal(d.label, 'AUTO · dynamic 2.2×–3.7×');
 });
 
-test('1-4 are named, 20 and up are custom modes, the others keep their number', () => {
+test('1-5 are named, 20 and up are custom modes, the others keep their number', () => {
     assert.equal(describeAssistValues(assistRide(21, () => 2.2))[0].label, 'custom 21 · fixed 2.2×');
     assert.equal(describeAssistValues(assistRide(3, () => 6))[0].label, 'TURBO · fixed 6.0×');
     assert.equal(describeAssistValues(assistRide(2, () => 2.7))[0].label, 'TRAIL · fixed 2.7×');
     assert.equal(describeAssistValues(assistRide(7, () => 1))[0].label, 'assist 7 · fixed 1.0×');
+});
+
+test('5 is BOOST, the short maximum-assist state of the M1 rides', () => {
+    assert.equal(assistName(5), 'BOOST');
+    assert.equal(describeAssistValues(assistRide(5, () => 5.2))[0].label, 'BOOST · fixed 5.2×');
 });
 
 test('a value with no motor output, or too few samples, says so', () => {

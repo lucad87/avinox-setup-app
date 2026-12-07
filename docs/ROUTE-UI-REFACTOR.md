@@ -1,9 +1,9 @@
 # Routes & Calibration: pianificare un percorso e rivedere un giro
 
-> Copia pubblica del design. La UI è nella versione hosted; il sync del codice condiviso è
-> pianificato. L'import cloud è un overlay privato e non è descritto qui.
+> Copia pubblica del design. La UI condivisa è in questa base; l'import cloud è un overlay
+> privato e non è descritto qui.
 
-Stato: design della versione hosted; sync pubblico pianificato.
+Stato: implementato nella base pubblica (senza cloud).
 Data: 7 dicembre 2026.
 
 ## 1. Il problema

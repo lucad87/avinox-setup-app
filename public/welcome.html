@@ -72,7 +72,7 @@
         <!-- ============================ What it does ============================ -->
         <section class="l-section" aria-labelledby="what">
             <h2 class="l-h2" id="what">What it does</h2>
-            <p class="l-sub">Two tabs and a drop zone. That's the whole app.</p>
+            <p class="l-sub">Two tabs: the bike, and the routes and rides you bring.</p>
             <div class="l-grid-3">
                 <article class="card l-feature">
                     <div class="card-body">
@@ -83,16 +83,16 @@
                 </article>
                 <article class="card l-feature">
                     <div class="card-body">
-                        <span class="kb-tag">Route</span>
+                        <span class="kb-tag">Routes &amp; Calibration · Plan</span>
                         <h3 class="l-h3">Will the battery make it?</h3>
                         <p>Drop a <code class="code-inline">.gpx</code> or <code class="code-inline">.kml</code>: energy verdict with a reserve, grades, climbs and descents, a map coloured by slope, and the surface composition — filled by hand, or with one click from OpenStreetMap.</p>
                     </div>
                 </article>
                 <article class="card l-feature">
                     <div class="card-body">
-                        <span class="kb-tag">Route · a recording</span>
+                        <span class="kb-tag">Routes &amp; Calibration · Rides</span>
                         <h3 class="l-h3">What you really used</h3>
-                        <p>Drop the bike's <code class="code-inline">.proto</code> recordings: real Wh/km, drive efficiency from the battery drop, map and sensor graphs. From then on every estimate is yours.</p>
+                        <p>Drop the bike's <code class="code-inline">.proto</code> recordings — copied from the phone: real Wh/km, drive efficiency from the battery drop, map and sensor graphs. From then on every estimate is yours.</p>
                     </div>
                 </article>
             </div>
@@ -173,11 +173,11 @@
                     </div>
                 </article>
 
-                <!-- 2 · Route -->
+                <!-- 2 · Routes & Calibration -->
                 <article class="card l-case" id="case-route">
                     <div class="card-header">
                         <div>
-                            <span class="kb-tag">Use case 2 · Route</span>
+                            <span class="kb-tag">Use case 2 · Routes &amp; Calibration</span>
                             <h3 class="card-title">Sunday: 60 km and 1,800 m. Will it make it?</h3>
                         </div>
                     </div>
@@ -186,7 +186,7 @@
                             <p class="l-quote">“My friend says it's fine. My friend also said the last one was ‘mostly flat’.”</p>
                             <ol class="l-list">
                                 <li>Export the route from your planner — or from the Avinox app — as <code class="code-inline">.gpx</code>.</li>
-                                <li>Drop it on the <strong>Route</strong> tab and set the ground: pick a surface, or press <strong>Read the surface from OpenStreetMap</strong> to fill the composition from the map — one request, and only the sampled coordinates leave the device.</li>
+                                <li>Drop it in <strong>Routes &amp; Calibration → Plan a route</strong> and set the ground: pick a surface, or press <strong>Read the surface from OpenStreetMap</strong> to fill the composition from the map — one request, and only the sampled coordinates leave the device.</li>
                                 <li>Keep a reserve: 15% by default, because walking a 25 kg bike uphill builds character nobody asked for.</li>
                             </ol>
                             <p class="l-result"><strong>Result:</strong> an honest verdict with a range, not a single hopeful number — and, when it's tight, a <strong>ROUTE RESERVE</strong> mode to stretch the last part.</p>
@@ -224,7 +224,7 @@
                 <article class="card l-case" id="case-rides">
                     <div class="card-header">
                         <div>
-                            <span class="kb-tag">Use case 3 · Route</span>
+                            <span class="kb-tag">Use case 3 · Routes &amp; Calibration</span>
                             <h3 class="card-title">Yesterday's ride, in numbers</h3>
                         </div>
                     </div>
@@ -232,8 +232,8 @@
                         <div class="l-case-text">
                             <p class="l-quote">“The battery went from 95% to 60%. Is that good? Is that bad? Is it the cheese sandwich?”</p>
                             <ol class="l-list">
-                                <li>Grab the <code class="code-inline">cloud_ride_rec_*.proto</code> files from your phone (see the questions below).</li>
-                                <li>Drop them on the <strong>Route</strong> tab — several at once is fine.</li>
+                                <li>Grab the <code class="code-inline">.proto</code> files from your phone (see the questions below).</li>
+                                <li>Drop them in <strong>Routes &amp; Calibration → Rides</strong> — several at once is fine.</li>
                                 <li>Read the card: energy, efficiency, and what each assist value actually did.</li>
                             </ol>
                             <p class="l-result"><strong>Result:</strong> your real consumption. The Tuner and every route estimate switch to it, on the kind of ground you actually ride.</p>
@@ -265,8 +265,8 @@
                         <div class="l-case-text">
                             <p class="l-quote">“I typed 200 W because it sounded athletic. My recordings say 123.”</p>
                             <ol class="l-list">
-                                <li>Load a few rides.</li>
-                                <li>Press <strong>Use ride averages</strong> in the calibration card.</li>
+                                <li>Open <strong>Routes &amp; Calibration → Rides</strong> and load a few rides.</li>
+                                <li>Select a ride and press <strong>Use this riding style in Tuner</strong> in its detail.</li>
                                 <li>The Tuner redoes every mode with the cadence and power you really ride at.</li>
                             </ol>
                             <p class="l-result"><strong>Result:</strong> levels that match your legs, not your ego. Nobody else sees the number. Promise.</p>
@@ -275,7 +275,7 @@
                             <div class="card l-mock">
                                 <div class="card-body">
                                     <div class="kv-row"><span class="kv-label">Your real averages</span><span class="kv-value">75 RPM · 123 W <span class="kv-hint">while pedalling</span></span></div>
-                                    <span class="btn btn-primary btn-block l-fake-btn" aria-hidden="true">Use ride averages — 75 RPM · 123 W</span>
+                                    <span class="btn btn-primary btn-block l-fake-btn" aria-hidden="true">Use this riding style in Tuner</span>
                                 </div>
                             </div>
                         </div>
@@ -312,11 +312,11 @@
             <div class="l-faq">
                 <details class="card l-qa" id="faq-proto">
                     <summary>Where do I find the <code class="code-inline">.proto</code> recordings?</summary>
-                    <p>On Android, in <code class="code-inline">Android/data/com.avinox.ride/files/ebike/data/</code> — a folder file managers hide. Copy it over USB, or with the <code class="code-inline">adb pull</code> command the app gives you. The <code class="code-inline">.gpx</code> export of the Avinox app works too, as a route.</p>
+                    <p>On Android, in <code class="code-inline">Android/data/com.avinox.ride/files/ebike/data/</code> — a folder file managers hide. Copy it over USB, or with the <code class="code-inline">adb pull</code> command the app gives you. The hosted version adds a <strong>Read rides from the Avinox cloud</strong> button; this public base uses the USB/adb copy above. The <code class="code-inline">.gpx</code> export of the Avinox app works too, as a route.</p>
                 </details>
                 <details class="card l-qa" id="faq-upload">
                     <summary>Do my files get uploaded?</summary>
-                    <p>No. Routes and recordings are read and kept on your device; only the numbers the maths needs — weights, cadence, distance, climbing, grade shares — go to the calculator, never a file or a GPS track. <strong>One exception, which you start yourself:</strong> the <strong>Read the surface from OpenStreetMap</strong> button sends the sampled coordinates of the loaded track — not the file — to OpenStreetMap for that single request, and the panel says so. <strong>Export</strong> saves everything to one file, <strong>Import</strong> brings it to another browser, <strong>Clear all data</strong> forgets it all.</p>
+                    <p>No. Routes and recordings are read and kept on your device; only the numbers the maths needs — weights, cadence, distance, climbing, grade shares — go to the calculator, never a file or a GPS track. <strong>One exception, started by you:</strong> the <strong>Read the surface from OpenStreetMap</strong> button sends the sampled coordinates of the loaded track — not the file — to OpenStreetMap for that single request, and the panel says so. The hosted version adds an optional Avinox cloud import, not included in this public base. <strong>Export</strong> saves everything to one file, <strong>Import</strong> brings it to another browser, <strong>Clear all data</strong> forgets it all.</p>
                 </details>
                 <details class="card l-qa" id="faq-offline">
                     <summary>Does it work on my phone? Offline?</summary>

@@ -60,7 +60,7 @@
                     Tuner
                 </button>
                 <button id="tabRouteBtn" onclick="switchTab('route')" class="tab" role="tab" aria-selected="false" aria-controls="tabRoute">
-                    Route
+                    Routes &amp; Calibration
                 </button>
             </nav>
             <div class="header-actions">
@@ -92,6 +92,7 @@
                                     <select id="bike" class="select">
                                         <option value="M2S" selected>Avinox M2S — 130 Nm / 1300 W</option>
                                         <option value="M2">Avinox M2 — 110 Nm / 1100 W</option>
+                                        <option value="M1">Avinox M1 — 105 Nm / 1000 W</option>
                                     </select>
                                 </div>
                                 <div class="field">
@@ -229,6 +230,30 @@
                         <span id="sysWeight" class="summary-item" aria-live="polite">Total Weight: -- kg</span>
                     </div>
 
+                    <div class="mode-plan hidden" id="modePlan" aria-live="polite">
+                        <div class="mode-plan-head">
+                            <div class="mode-plan-title">
+                                <span class="mode-plan-label">Selected plan</span>
+                                <span class="mode-plan-modes" id="modePlanModes"></span>
+                            </div>
+                            <span class="mode-plan-help">Click a card to include or exclude it.</span>
+                        </div>
+                        <div class="mode-plan-stats">
+                            <div class="mode-plan-stat">
+                                <span class="mode-plan-stat-label">Expected range</span>
+                                <strong class="mode-plan-stat-value" id="modePlanRange">—</strong>
+                            </div>
+                            <div class="mode-plan-stat">
+                                <span class="mode-plan-stat-label">Expected ride time</span>
+                                <strong class="mode-plan-stat-value" id="modePlanRuntime">—</strong>
+                            </div>
+                            <div class="mode-plan-stat mode-plan-stat-band">
+                                <span class="mode-plan-stat-label">Depending on how you use the modes</span>
+                                <strong class="mode-plan-stat-value mode-plan-stat-band-value" id="modePlanBand">—</strong>
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="calcWarnings"></div>
 
                     <div class="result-grid cols-2" id="resultsGrid"></div>
@@ -254,15 +279,16 @@
                                 </div>
                             </div>
                         </div>
-                        <p class="hint chart-hint">The grey bars are the DJI app defaults (ECO level 4 · 200 W, AUTO 7-11, TRAIL 9-11, TURBO level 13 · 1300 W) on the same rider model.</p>
+                        <p class="hint chart-hint" id="chartStockHint">The grey bars are the stock reference for the selected motor, on the same rider model.</p>
                     </div>
 
-                    <div class="card calibration-status-card">
+                    <div class="card calibration-status-card" id="tunerCalibrationCard" role="button"
+                        tabindex="0" aria-label="Open the calibration card in Rides">
                         <div class="card-body kv-compact">
                             <div class="kv-row"><span class="kv-label">Calibration</span><span class="kv-value" id="tunerCalibrationState">not calibrated</span></div>
-                            <div id="tunerCalibrationCta" class="calibration-cta">
-                                <p class="hint">These estimates are still generic. Load a recorded ride (<code class="code-inline">cloud_ride_rec_*.proto</code>) to measure what your bike really consumes, and every range and runtime becomes yours.</p>
-                                <button type="button" id="goToLoaderBtn" class="btn btn-ghost btn-block">Load a .proto ride →</button>
+                            <div class="tuner-calibration-line">
+                                <p class="hint" id="tunerCalibrationHint">These estimates are still generic. Load a recorded ride (<code class="code-inline">.proto</code>) to measure what your bike really consumes, and every range and runtime becomes yours.</p>
+                                <span class="link-btn">Open calibration →</span>
                             </div>
                         </div>
                     </div>
@@ -276,60 +302,48 @@
             <main class="workspace">
                 <div class="workspace-body rides-flow">
 
+                    <div class="route-toolbar">
+                        <div class="route-switch" role="tablist" aria-label="Route view">
+                            <button type="button" id="routeViewPlanBtn" class="route-switch-btn is-active"
+                                role="tab" aria-selected="true" aria-controls="routePlanView">Plan a route</button>
+                            <button type="button" id="routeViewRidesBtn" class="route-switch-btn"
+                                role="tab" aria-selected="false" aria-controls="routeRidesView">Rides</button>
+                        </div>
+                        <button type="button" id="routeExpandAll" class="btn btn-ghost btn-sm"
+                            aria-expanded="false">Expand all</button>
+                    </div>
+
+                    <div id="routePlanView" class="route-view" role="tabpanel" aria-labelledby="routeViewPlanBtn">
+
+                    <div id="planCalibrationChip" class="plan-calibration-chip hidden"></div>
+
                     <div id="routeNotice" class="page-notice hidden" role="status">
                         <span id="routeNoticeText"></span>
                         <span class="page-notice-actions">
-                            <button type="button" id="routeNoticeShowAll" class="mini-btn">Show all</button>
                             <button type="button" id="routeNoticeClose" class="mini-btn" aria-label="Dismiss">✕</button>
                         </span>
                     </div>
 
-                    <section class="card rides-step" id="routeLoadCard">
+                    <section class="card rides-step" id="planLoadCard">
                         <div class="step-head">
-                            <button type="button" class="step-toggle" id="routeLoadToggle"
-                                aria-expanded="true" aria-controls="routeLoadBody">
+                            <button type="button" class="step-toggle" id="planLoadToggle"
+                                aria-expanded="true" aria-controls="planLoadBody">
                                 <span class="step-chevron" aria-hidden="true">▾</span>
-                                <span class="card-title"><span class="step-num">1</span> Load a route</span>
+                                <span class="card-title">Load a route</span>
                             </button>
                             <span class="step-state" id="routeLoadState">Nothing loaded yet</span>
                             <div class="step-actions">
-                                <div id="ridePickerRow" class="ride-picker-inline hidden">
-                                    <label class="kv-label" for="rideSelector">Ride</label>
-                                    <select id="rideSelector" class="select" aria-label="Select ride"></select>
-                                </div>
                                 <button type="button" id="changeFileBtn" class="btn btn-ghost btn-sm hidden" title="Choose another file">Change file</button>
-                                <button type="button" id="exportGpxBtn" class="btn btn-ghost btn-sm hidden" title="Download this track as a GPX file with a waypoint at every mode change and the battery to expect there. Import it in Wikiloc, Komoot or any navigation app that alerts at waypoints. The file is built on this device: nothing is sent.">Export GPX with mode alerts</button>
+                                <button type="button" id="exportGpxBtn" class="btn btn-ghost btn-sm hidden" title="Download this track as a GPX file with a waypoint at every mode change and the battery to expect there. Import it in Wikiloc, Komoot or any navigation app that alerts at waypoints. The file is built on this device: nothing is sent.">Export GPX<span class="export-long"> with mode alerts</span></button>
                                 <button type="submit" form="missionForm" class="btn btn-primary btn-sm">Analyze</button>
                             </div>
                         </div>
-                        <div class="step-body" id="routeLoadBody">
-                            <div id="routeDropZone" class="dropzone">
-                                <p>Drop a <strong>.gpx</strong> / <strong>.kml</strong> route or a <strong>.proto</strong> ride recording</p>
-                                <p class="hint">or click to choose — both are parsed on your device · or share a GPX file from your phone</p>
+                        <div class="step-body" id="planLoadBody">
+                            <div id="planDropZone" class="dropzone">
+                                <p>Drop a <strong>.gpx</strong> / <strong>.kml</strong> route</p>
+                                <p class="hint">or click to choose — parsed on your device · or share a GPX file from your phone</p>
                             </div>
-                            <input type="file" id="routeFileInput" accept=".gpx,.kml,.proto,application/gpx+xml,application/vnd.google-earth.kml+xml" multiple class="hidden">
-                            <details class="collapsible file-help">
-                                <summary><span class="collapsible-title">Where are the .proto ride files?</span><span class="collapsible-chevron">▸</span></summary>
-                                <ol class="file-help-steps">
-                                    <li>
-                                        Open the <strong>DJI Avinox app</strong> on your phone and make sure the rides are synced.
-                                    </li>
-                                    <li>
-                                        The recordings live in this folder — Android hides it from file managers:
-                                        <code class="code-block">Android/data/com.avinox.ride/files/ebike/data/</code>
-                                    </li>
-                                    <li>
-                                        Copy them to your PC over USB, or pull them straight into the phone's Download folder with:
-                                        <span class="code-row">
-                                            <code class="code-block">adb pull "/sdcard/Android/data/com.avinox.ride/files/ebike/data/" /sdcard/Download/</code>
-                                            <button type="button" id="copyAdb" class="mini-btn" title="Copy command">Copy</button>
-                                        </span>
-                                    </li>
-                                    <li>
-                                        Load the <code class="code-inline">cloud_ride_rec_*.proto</code> files here. A planned route is simply a <code class="code-inline">.gpx</code> or <code class="code-inline">.kml</code> export from any route planner.
-                                    </li>
-                                </ol>
-                            </details>
+                            <input type="file" id="planFileInput" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml" class="hidden">
                             <details class="collapsible file-help">
                                 <summary><span class="collapsible-title">What does "Export GPX with mode alerts" do?</span><span class="collapsible-chevron">▸</span></summary>
                                 <ol class="file-help-steps">
@@ -390,7 +404,7 @@
                                             </summary>
                                             <div id="surfaceMixBody" class="track-list"></div>
                                             <div style="padding:.55rem .6rem 0">
-                                                <button id="surfaceOsmBtn" type="button" class="btn btn-primary btn-sm" title="Reads the surface of the loaded route or ride from OpenStreetMap">Read the surface from OpenStreetMap</button>
+                                                <button id="surfaceOsmBtn" type="button" class="btn btn-primary btn-sm" title="Reads the surface of the loaded route from OpenStreetMap">Read the surface from OpenStreetMap</button>
                                                 <div id="surfaceOsmStatus" class="hint" style="margin-top:.35rem"></div>
                                             </div>
                                             <p class="hint" style="padding: .15rem .6rem .55rem">The track is sent to OpenStreetMap for this one request, only to read the surface of the ways along it. Nothing else leaves the device.</p>
@@ -412,10 +426,9 @@
                     </section>
 
                     <div id="missionEmpty" class="empty-state">
-                        <h2 class="card-title">Load a route or a ride</h2>
-                        <p>Drop a planned route (<strong>.gpx</strong> / <strong>.kml</strong>) or a recorded ride (<strong>.proto</strong>) — or type a distance and elevation by hand — then press <strong>Analyze</strong>.</p>
-                        <p>You get the energy feasibility, the grade breakdown, the climbs and the assist modes this terrain calls for. A recorded ride also unlocks the map, the sensor graphs and the consumption calibration.</p>
-                        <p class="hint">Not sure what to drop here? <a href="/welcome#case-route">See an example</a>.</p>
+                        <h2 class="card-title">What you get</h2>
+                        <p>Energy feasibility, the grade breakdown, the climbs and the assist modes this terrain calls for.</p>
+                        <p class="hint">Not sure what to drop here? <a href="/welcome#case-route">See an example</a> · Looking for your recorded rides? <button type="button" class="link-btn" id="planToRidesLink">Open Rides</button>.</p>
                     </div>
 
                     <div id="missionResults" class="hidden">
@@ -471,6 +484,7 @@
                                     </div>
                                     <div class="mode-bar" id="modeBar"></div>
                                     <div class="mode-chips" id="modeChips"></div>
+                                    <p class="hint mode-warning hidden" id="modeWarning"></p>
                                 </div>
                             </div>
                         </section>
@@ -542,17 +556,85 @@
                             </div>
                         </div>
                     </div>
+                    </div><!-- routePlanView -->
+
+                    <div id="routeRidesView" class="route-view hidden" role="tabpanel" aria-labelledby="routeViewRidesBtn">
+
+                    <section class="card rides-step" id="ridesLoadCard">
+                        <div class="step-head">
+                            <button type="button" class="step-toggle" id="ridesLoadToggle"
+                                aria-expanded="true" aria-controls="ridesLoadBody">
+                                <span class="step-chevron" aria-hidden="true">▾</span>
+                                <span class="card-title">Load rides</span>
+                            </button>
+                            <span class="step-state" id="ridesLoadState">No rides loaded</span>
+                            <div class="step-actions">
+                                <button type="button" id="clearRidesBtn" class="btn btn-ghost btn-sm hidden" title="Remove the loaded rides; the saved calibration stays">Clear rides</button>
+                            </div>
+                        </div>
+                        <div class="step-body" id="ridesLoadBody">
+                            <div id="ridesDropZone" class="dropzone">
+                                <p>Drop <strong>.proto</strong> ride recordings</p>
+                                <p class="hint">or click to choose — parsed on your device · one ride per file</p>
+                            </div>
+                            <input type="file" id="ridesFileInput" accept=".proto" multiple class="hidden">
+                            <details class="collapsible file-help">
+                                <summary><span class="collapsible-title">Where are the .proto ride files?</span><span class="collapsible-chevron">▸</span></summary>
+                                <ol class="file-help-steps">
+                                    <li>
+                                        Open the <strong>DJI Avinox app</strong> on your phone and make sure the rides are synced.
+                                    </li>
+                                    <li>
+                                        The recordings live in this folder — Android hides it from file managers:
+                                        <code class="code-block">Android/data/com.avinox.ride/files/ebike/data/</code>
+                                    </li>
+                                    <li>
+                                        Copy them to your PC over USB, or pull them straight into the phone's Download folder with:
+                                        <span class="code-row">
+                                            <code class="code-block">adb pull "/sdcard/Android/data/com.avinox.ride/files/ebike/data/" /sdcard/Download/</code>
+                                            <button type="button" id="copyAdb" class="mini-btn" title="Copy command">Copy</button>
+                                        </span>
+                                    </li>
+                                    <li>
+                                        Load the <code class="code-inline">.proto</code> files here.
+                                    </li>
+                                </ol>
+                            </details>
+                            <div id="ridesFileStatus" class="file-status" aria-live="polite"></div>
+                        </div>
+                    </section>
+
+                    <div id="ridesEmpty" class="empty-state">
+                        <h2 class="card-title">Load a ride</h2>
+                        <p>Drop the <strong>.proto</strong> recordings from the Avinox app. Each file is one ride; the calibration uses all the rides with a usable measurement.</p>
+                        <p class="hint">Not sure what to drop here? <a href="/welcome#case-rides">See an example</a> · Planned routes live in <button type="button" class="link-btn" id="ridesToPlanLink">Plan a route</button>.</p>
+                    </div>
+
+                    <section class="card rides-step hidden" id="ridesLibrary">
+                        <div class="step-head">
+                            <button type="button" class="step-toggle" id="ridesLibraryToggle"
+                                aria-expanded="true" aria-controls="ridesLibraryBody">
+                                <span class="step-chevron" aria-hidden="true">▾</span>
+                                <span class="card-title">Rides</span>
+                            </button>
+                            <span class="step-state" id="ridesLibraryState"></span>
+                        </div>
+                        <div class="step-body" id="ridesLibraryBody">
+                            <div id="rideLibrary" class="ride-library"></div>
+                        </div>
+                    </section>
 
                     <section id="rideInsights" class="card rides-step hidden">
                         <div class="step-head">
                             <button type="button" class="step-toggle" id="rideDataToggle"
                                 aria-expanded="true" aria-controls="rideDataBody">
                                 <span class="step-chevron" aria-hidden="true">▾</span>
-                                <span class="card-title"><span class="step-num">2</span> Ride data</span>
+                                <span class="card-title">Ride data</span>
                             </button>
                             <span class="step-state" id="rideDataState"></span>
                         </div>
                         <div class="step-body" id="rideDataBody">
+                            <div id="rideSummary" class="ride-summary hidden"></div>
                             <div class="ride-map-card">
                                 <div class="map-frame">
                                     <div id="rideMap" class="ride-map"></div>
@@ -592,11 +674,11 @@
                             <button type="button" class="step-toggle" id="calibrationToggle"
                                 aria-expanded="false" aria-controls="calibrationBody">
                                 <span class="step-chevron" aria-hidden="true">▾</span>
-                                <span class="card-title"><span class="step-num">3</span> <span id="calibrationTitleText">Calibration</span></span>
+                                <span class="card-title"><span id="calibrationTitleText">Calibration</span></span>
                             </button>
                             <span class="step-state" id="calibrationState"></span>
                         </div>
-                        <div class="step-body" id="calibrationBody">
+                        <div class="step-body hidden" id="calibrationBody">
                             <div id="calibrationBadge" class="hidden badge badge-ok">calibrated</div>
                             <div id="calibrationSummary" class="hidden">
                                 <div class="kv">
@@ -608,10 +690,12 @@
                             </div>
                             <p class="hint hidden" id="calibrationStandaloneNote">This factor was measured on the rides you loaded earlier and is stored on this device: it stays applied to the Tuner, to this analysis and to every route you plan, even now that the recordings are no longer loaded. <strong>Remove calibration</strong> goes back to the generic model.</p>
                             <p class="hint hidden" id="calibrationAnomaly"></p>
-                            <p class="hint" id="calibrationEmpty">Ride the bike with the modes you set in the Tuner, then load the recordings here. The real motor energy of your rides, compared with what the model would predict, becomes a personal factor applied to every range, runtime and energy estimate. <button type="button" class="link-btn" data-open-kb data-kb-target="#kb-rides">Where are my .proto files?</button></p>
+                            <p class="hint" id="calibrationEmpty">Ride the bike with the modes you set in the Tuner, then load the recordings on this page. The real motor energy of your rides, compared with what the model would predict, becomes a personal factor applied to every range, runtime and energy estimate. <button type="button" class="link-btn" data-open-kb data-kb-target="#kb-rides">Where are my .proto files?</button></p>
                             <div id="calibrationReport" class="hidden"></div>
                         </div>
                     </section>
+
+                    </div><!-- routeRidesView -->
 
                     <dialog id="chartModal" class="chart-modal">
                         <div class="chart-modal-head">
@@ -620,18 +704,6 @@
                         </div>
                         <div class="chart-modal-body">
                             <canvas id="chartModalCanvas"></canvas>
-                        </div>
-                    </dialog>
-
-                    <dialog id="rideSummaryDialog" class="ride-summary-dialog">
-                        <div class="kb-dialog-head">
-                            <h2 class="card-title">Rides analyzed</h2>
-                            <button type="button" id="rideSummaryClose" class="mini-btn" aria-label="Close">✕</button>
-                        </div>
-                        <div class="ride-summary-body" id="rideSummaryBody"></div>
-                        <div class="ride-summary-actions">
-                            <button type="button" id="rideSummaryView" class="btn btn-ghost">Show the ride data</button>
-                            <button type="button" id="rideSummaryApply" class="btn btn-primary">Use my riding style &amp; open Tuner</button>
                         </div>
                     </dialog>
 
@@ -682,7 +754,7 @@
                                     <div class="kb-step-body">
                                         <h3 class="kb-step-title">DJI Avinox mobile setup</h3>
                                         <p class="kb-step-sub">Where the setup actually happens</p>
-                                        <p>The Tuner gives you <strong>three numbers per mode</strong>: Assist level, Max power and Max torque. Open the official DJI Avinox app and enter them for ECO, AUTO, TRAIL and TURBO — that is the step that puts your setup on the bike. The custom modes the Route tab proposes are entered the same way.</p>
+                                        <p>The Tuner gives you <strong>three numbers per mode</strong>: Assist level, Max power and Max torque. Open the official DJI Avinox app and enter them for ECO, AUTO, TRAIL and TURBO — that is the step that puts your setup on the bike. The custom modes the Plan view proposes are entered the same way.</p>
                                         <div class="kb-preview">
                                             <div class="kb-preview-head"><span class="kb-preview-mode" data-mode="eco">ECO</span><span class="kb-preview-note">from the Tuner</span></div>
                                             <div class="kb-preview-rows">
@@ -695,12 +767,12 @@
                                 <div class="kb-step">
                                     <div class="kb-step-rail"><span class="kb-step-num">03</span><span class="kb-step-line"></span></div>
                                     <div class="kb-step-body">
-                                        <h3 class="kb-step-title">Route feasibility &amp; replay</h3>
-                                        <p class="kb-step-sub">What a route costs, before you ride it</p>
-                                        <p>In the <strong>Route</strong> tab drop a planned route (<code class="code-inline">.gpx</code> / <code class="code-inline">.kml</code> from any planner) or a recorded ride (<code class="code-inline">.proto</code> from the DJI app), or type a distance and climb by hand. Press <strong>Analyze</strong>: the verdict stays at the top, the details — grades, climbs, modes, map, elevation — are the four blocks below it, one click away.</p>
+                                        <h3 class="kb-step-title">Plan a route &amp; review a ride</h3>
+                                        <p class="kb-step-sub">Two views, one tab</p>
+                                        <p>In <strong>Routes &amp; Calibration</strong> the switch at the top separates the two jobs. <strong>Plan a route</strong> takes a planned route (<code class="code-inline">.gpx</code> / <code class="code-inline">.kml</code> from any planner) or a distance and climb typed by hand: press <strong>Analyze</strong> and the verdict stays at the top, while grades, climbs, modes, map and elevation sit in the blocks below. <strong>Rides</strong> takes the <code class="code-inline">.proto</code> recordings, keeps them in a library and shows the selected ride with its map, graphs and measured-vs-model. The two states coexist: loading one does not clear the other.</p>
                                         <ul class="kb-fields">
-                                            <li><code class="code-inline">.gpx</code> / <code class="code-inline">.kml</code> — is the battery enough?</li>
-                                            <li><code class="code-inline">.proto</code> — what actually happened</li>
+                                            <li><strong>Plan a route</strong> — is the battery enough?</li>
+                                            <li><strong>Rides</strong> — what actually happened, and what it teaches the model?</li>
                                         </ul>
                                     </div>
                                 </div>
@@ -710,8 +782,8 @@
                                     <div class="kb-step-body">
                                         <h3 class="kb-step-title">Calibration on your own rides</h3>
                                         <p class="kb-step-sub">Making the estimates yours</p>
-                                        <p>Load the recordings the DJI app saved on your phone: the app measures your real consumption (Wh/km) and applies it to every range and runtime, so the numbers stop being generic. From then on, each ride makes the estimates a little more honest.</p>
-                                        <p>Every analysed recording offers one thing you can take from it with one click: <strong>Use ride averages</strong> (the cadence and rider power you really pedalled at, into the Tuner). A recording carries the assist values the bike recorded — <strong>1, 2, 3, 4</strong> and occasionally others — and <strong>nothing that says which mode each one was</strong>: the app therefore shows the numbers as they are and does not map them to ECO/AUTO/TRAIL/TURBO. That also means it does not write per-mode targets into the Tuner on its own. The measured consumption (Wh/km over the whole ride) is applied automatically to the route estimates. A recording whose motor really did nothing is not a usable measurement: it is <strong>left out of the calibration</strong>, and the card names it and says why.</p>
+                                        <p>Open <strong>Routes &amp; Calibration → Rides</strong> and load the recordings the DJI app saved on your phone, copied over USB. The app measures your real consumption (Wh/km) and applies it to every range and runtime, so the numbers stop being generic. The calibration card at the bottom of Rides shows the measured value and the rides it used.</p>
+                                        <p>In the selected ride's detail, <strong>Use this riding style in Tuner</strong> copies the cadence and rider power you really pedalled at into the Tuner. A recording carries the assist values the bike recorded — <strong>1, 2, 3, 4</strong> and occasionally others — and <strong>nothing that says which mode each one was</strong>: the app therefore shows the numbers as they are and does not map them to ECO/AUTO/TRAIL/TURBO. That also means it does not write per-mode targets into the Tuner on its own. The measured consumption (Wh/km over the whole ride) is applied automatically to the plan estimates. A recording whose motor really did nothing is not a usable measurement: it is <strong>left out of the calibration</strong>, and the library marks it.</p>
                                         <p class="kb-step-link">See <strong>Your rides — real consumption and the map</strong> below for what the graphs show and how the factor is computed.</p>
                                     </div>
                                 </div>
@@ -719,7 +791,7 @@
                             </div>
                             <p class="hint">
                                 <strong>Two things are called "calibration" — they do different jobs.</strong>
-                                The <strong>real consumption</strong> (Wh/km, over the whole ride) is measured automatically from your rides and scales the Route energy estimate. <strong>Your riding style</strong> (average cadence and power) is applied only when you press <strong>Use ride averages</strong>, and it changes which assist levels are suggested — not the consumption model. Per-mode targets are <strong>not</strong> written from a recording: the file carries assist values, not mode names (see below), so the app has nothing to attribute them with.
+                                The <strong>real consumption</strong> (Wh/km, over the whole ride) is measured automatically from your rides and scales the plan energy estimate. <strong>Your riding style</strong> (average cadence and power) is applied only when you press <strong>Use this riding style in Tuner</strong> in the ride detail, and it changes which assist levels are suggested — not the consumption model. Per-mode targets are <strong>not</strong> written from a recording: the file carries assist values, not mode names (see below), so the app has nothing to attribute them with.
 
                             </p>
                         </div>
@@ -739,7 +811,7 @@
                                 <li>The recordings live on the phone under <code class="code-block">Android/data/com.avinox.ride/files/ebike/data/</code>. The simplest way is the USB cable: connect the phone, choose <strong>File transfer</strong> (not "charging only") and copy that folder from the PC.</li>
                                 <li>From Android 11 some phones hide that folder from the file manager. If yours does, pull it into the phone's Download folder with <code class="code-block">adb pull "/sdcard/Android/data/com.avinox.ride/files/ebike/data/" /sdcard/Download/</code> and load the files here.</li>
                             </ol>
-                            <p><strong>Sharing instead of copying.</strong> The Avinox app can download a ride as <strong>GPX</strong>, <strong>TCX</strong> or <strong>FIT</strong> — not the <code class="code-inline">.proto</code>. Download the GPX and share it to Avinox Calc from the phone: it opens as a <strong>route</strong> (climbs, map, mode plan), not as a recording. The <code class="code-inline">.proto</code> itself can still be shared from a file manager that can open <code class="code-inline">Android/data/com.avinox.ride/files/ebike/data/</code>; when the folder is hidden, the USB or <code class="code-inline">adb pull</code> copy above is the way.</p>
+                            <p><strong>Sharing instead of copying.</strong> The Avinox app can download a ride as <strong>GPX</strong>, <strong>TCX</strong> or <strong>FIT</strong> — not the <code class="code-inline">.proto</code>. Download the GPX and share it to Avinox Calc from the phone: it opens as a <strong>route</strong> (climbs, map, mode plan), not as a recording. The <code class="code-inline">.proto</code> itself can still be shared from a file manager that can open <code class="code-inline">Android/data/com.avinox.ride/files/ebike/data/</code>; when the folder is hidden, the USB/adb copy above is the way.</p>
                             <p class="hint">Everything is parsed in the browser: the files are never uploaded. Loading the same ride twice is recognised (by its ride id) and skipped. The library is kept <strong>on this device</strong>, so a refresh does not lose it — <em>Clear all data</em> in the header removes it, <em>Export</em> saves it to a file.</p>
 
                             <h4>Reading a ride</h4>
@@ -769,7 +841,7 @@
                             <h4>From data to estimates</h4>
                             <p>
                                 The app measures the <strong>motor energy actually used per kilometre</strong> (Wh/km) over the rides loaded. Because each file restarts its distance counter at zero, the distances of all loaded rides are added up — so more rides give a steadier figure. The motor energy is what the motor delivered, not what left the battery: the app converts it with the <strong>drive efficiency measured on the battery drop</strong> of the rides (motor Wh over the Wh the drop represents on the pack selected in the Tuner). When the drop is under 15% or the result is not plausible — a range extender, or another pack than the one selected — it uses 80% and says so.
-                                The Tuner then projects each mode from that real consumption, and it does so with the <strong>mix of modes you actually rode</strong>: the distance covered in each mode is the weight, and a mode is scaled by its own support relative to that mix. The projection therefore reproduces your measured consumption for the riding you did, and extrapolates to the modes you did not use. A recording does not carry the assist level you had set, so no level is involved. Loading a recording also puts it straight into the route analysis: pick it in step 1 and it becomes the analyzed route.
+                                The Tuner then projects each mode from that real consumption, and it does so with the <strong>mix of modes you actually rode</strong>: the distance covered in each mode is the weight, and a mode is scaled by its own support relative to that mix. The projection therefore reproduces your measured consumption for the riding you did, and extrapolates to the modes you did not use. A recording does not carry the assist level you had set, so no level is involved. Loading a recording does not touch the plan: it builds that ride's detail in Rides. Select it in the library to see its map, graphs and measured-vs-model comparison.
                             </p>
                             <p class="hint">
                                 Curiosities worth knowing: the measured consumption counts <strong>all</strong> the motor energy over the kilometres ridden, coasting included, because that is what came out of the battery. A recording carries a <strong>number</strong> for the assist, not the mode's name, and the numbers follow the factory list order, not the button cycle: <strong>1 = ECO, 2 = TRAIL, 3 = TURBO, 4 = AUTO</strong>, and 20 and up are custom modes. DJI does not document them: the mapping comes from real rides, so the table also describes each value by what the motor did — a <strong>fixed</strong> motor/rider ratio, or a <strong>dynamic</strong> one that grows with the gradient, as AUTO does — and a wrong name would show; on the map <strong>Assist mode</strong> colours the track by the same values. Because of that per-mode targets are not written from a recording; the Tuner's range charts use the whole-ride consumption instead, which needs no mode names. The per-value table averages only over the samples where you were actually pedalling, which is why the "riding" figures are higher than the "total" ones. A ride with no usable measurement at all — the motor really did nothing — is left out of the calibration and named in the card.
@@ -780,19 +852,19 @@
                     <section id="kb-simulator" class="kb-section card">
                         <div class="card-header">
                             <div>
-                                <h2 class="card-title">Route — planning and replaying</h2>
-                                <p class="kb-subtitle">Energy feasibility and route-aware assist modes, from a planned track or a recorded ride</p>
+                                <h2 class="card-title">Routes &amp; Calibration — planning and reviewing</h2>
+                                <p class="kb-subtitle">Energy feasibility and route-aware assist modes for a planned track; the recorded rides live in their own view</p>
                             </div>
                         </div>
                         <div class="card-body">
                             <div class="kb-grid">
                                 <div class="kb-tile">
                                     <h4>Input</h4>
-                                    <p>Drop a GPX/KML route or a <code class="code-inline">.proto</code> recording — or type a distance and elevation gain by hand; with a file the fields are filled from it and stay editable. Surface composition and the reserve you want left at the finish complete the picture.</p>
+                                    <p><strong>Plan a route</strong> takes a GPX/KML route, or a distance and elevation gain typed by hand; with a file the fields are filled from it and stay editable. Surface composition and the reserve you want left at the finish complete the picture. <strong>Rides</strong> takes the <code class="code-inline">.proto</code> recordings: each file becomes a ride in the library.</p>
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Surface composition — the six voices</h4>
-                                    <p>Say what you can see under the wheels, not what the trail is called: the mix is how much of the route is fast, how much is rough and how much is deep. The <strong>Read the surface from OpenStreetMap</strong> button fills the percentages from the ways along the loaded route or ride: one request, and only the sampled coordinates leave the device — never the file. What the map does not describe stays unknown instead of being guessed, and the mix remains the app's estimate, not a measurement.</p>
+                                    <p>Say what you can see under the wheels, not what the trail is called: the mix is how much of the route is fast, how much is rough and how much is deep. The <strong>Read the surface from OpenStreetMap</strong> button fills the percentages from the ways along the loaded route: one request, and only the sampled coordinates leave the device — never the file. What the map does not describe stays unknown instead of being guessed, and the mix remains the app's estimate, not a measurement.</p>
                                     <ul class="kb-fields">
                                         <li><strong>Tarmac</strong> — smooth asphalt: the fastest voice and the cheapest per kilometre.</li>
                                         <li><strong>Compacted gravel</strong> — gravel pressed into a firm track: almost as fast as tarmac, a little more rolling resistance.</li>
@@ -804,11 +876,11 @@
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Where the numbers come from</h4>
-                                    <p>The analysis uses the <strong>bike, battery, rider and bike weight, cadence and rider power</strong> set in the Tuner — change any of them there and the analysis refreshes by itself. How much the numbers move depends on the input: a <strong>planned route</strong> has no measurement of its own, so its estimate follows the rider directly (120 kg instead of 82 turns 366 Wh into 411 Wh on the same track), while a <strong>recording</strong> is anchored to the energy that ride actually used, so its headline stays put and what moves is the factor badge, the mode split and the proposed mode rows. The per-mode <strong>W/kg targets are not used here</strong>: the route proposes its own modes, while your base ECO/AUTO/TRAIL/TURBO setup stays in the Tuner.</p>
+                                    <p>The analysis uses the <strong>bike, battery, rider and bike weight, cadence and rider power</strong> set in the Tuner — change any of them there and the analysis refreshes by itself. How much the numbers move depends on the input: a <strong>planned route</strong> has no measurement of its own, so its estimate follows the rider directly (120 kg instead of 82 turns 366 Wh into 411 Wh on the same track), while a <strong>recording</strong> is shown in Rides against the model projection for the same ground; the plan never takes the ride's measured energy as its own headline. The per-mode <strong>W/kg targets are not used here</strong>: the route proposes its own modes, while your base ECO/AUTO/TRAIL/TURBO setup stays in the Tuner.</p>
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Output</h4>
-                                    <p>The energy verdict (feasible or critical), the consumption breakdown and the usable battery after the reserve — plus, with a <strong>route file</strong>, the grade bars, the detected <strong>climbs and descents</strong> with their numbers, the elevation profile (both tables are marked on it) and the route on a map coloured by gradient. A <strong>recording</strong> brings its own map and sensor graphs instead (the graph stack already shows elevation and gradient).</p>
+                                    <p>The energy verdict (feasible or critical), the consumption breakdown and the usable battery after the reserve — plus, with a <strong>route file</strong>, the grade bars, the detected <strong>climbs and descents</strong> with their numbers, the elevation profile (both tables are marked on it) and the route on a map coloured by gradient. A <strong>recording</strong> brings its own map, sensor graphs and measured-vs-model summary in Rides (the graph stack already shows elevation and gradient).</p>
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Proposed route modes</h4>
@@ -816,11 +888,11 @@
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Your consumption, not a generic one</h4>
-                                    <p>When a measurement is available the estimate is scaled by a personal factor, and the badge says where it came from (“×0.97 this ride”, “×0.85 calibration”). The factor compares the battery energy of your rides with what the model predicts for <strong>the same rides under the same assumptions</strong> — surface and steepness included — so the surface you pick is applied once, not on top of a measurement that already contains it. For a recording the headline is the energy that ride <strong>actually used</strong>, with the model projection underneath as the comparison. A measurement outside the plausible range (a factor far from 1, or under 2.5 Wh/km) is <strong>not applied</strong>: the figures come from the generic model and the card says so.</p>
+                                    <p>When a measurement is available the plan estimate is scaled by a personal factor, and the badge says “×0.85 calibration”. The factor compares the battery energy of your rides with what the model predicts for <strong>the same rides under the same assumptions</strong> — surface and steepness included — so the surface you pick is applied once, not on top of a measurement that already contains it. In Rides the selected recording shows the energy it <strong>actually used</strong> next to the model projection; the plan stays model-based. A measurement outside the plausible range (a factor far from 1, or under 2.5 Wh/km) is <strong>not applied</strong>: the figures come from the generic model and the card says so.</p>
                                 </div>
                             </div>
                             <p class="hint">
-                                <strong>Analyze a recorded ride:</strong> load the <code class="code-inline">.proto</code> files in step 1, pick the one you want in the <em>Ride</em> selector and press <em>Analyze</em> — distance, elevation, grade distribution, climbs and descents are rebuilt from that ride's GPS, while step 2 shows its map and every sensor channel. One ride at a time: merging several tracks would join unrelated GPS points.
+                                <strong>Review a recorded ride:</strong> open <strong>Rides</strong>, load the <code class="code-inline">.proto</code> files and pick one in the library. The detail rebuilds its map, sensor graphs and measured-vs-model from that ride's GPS; the calibration card at the bottom uses every loaded ride with a usable measurement. One ride at a time: merging several tracks would join unrelated GPS points.
                             </p>
                         </div>
                     </section>
@@ -1011,16 +1083,28 @@
                                 </table>
                             </div>
                             <p class="hint">
-                                Stock mode defaults as shipped by the DJI app (screenshot-verified). Each
-                                stock mode can only use levels inside its own band — ECO 1-7, AUTO 3-11,
-                                TRAIL 6-13, TURBO 8-15 — the same bands this calculator uses. DJI's
-                                estimated ranges assume their own riding model; this calculator's
-                                estimates are independent and typically more conservative.
+                                Stock mode defaults as shipped by the DJI app (screenshot-verified), shown
+                                here for the M2S. Each stock mode can only use levels inside its own band —
+                                ECO 1-7, AUTO 3-11, TRAIL 6-13, TURBO 8-15 — the same bands this calculator
+                                uses. DJI's estimated ranges assume their own riding model; this
+                                calculator's estimates are independent and typically more conservative.
+                                For the M1 the stock comparison uses the official 105 Nm / 1000 W limits;
+                                the M1-specific stock screenshots are not available yet, so treat the gray
+                                bar as a reference, not a measured default.
+                            </p>
+                            <p class="hint">
+                                <strong>Click a mode card</strong> to include or exclude it: selected cards drive
+                                the charts and the route distribution; an excluded card stays greyed as a
+                                reference. The per-mode range stays that mode's own range; the
+                                <strong>Selected plan</strong> shows the expected range and ride time of the
+                                chosen mix, with the best/worst band alongside. Excluding a mode does not
+                                create energy: if a route's steep sections need a mode you left out, the plan
+                                warns you and the estimate assumes you can climb it with the selected modes.
                             </p>
                             <div class="kb-grid">
                                 <div class="kb-tile">
                                     <h4>Boost Duration</h4>
-                                    <p>Adjustable from 1 to 60 seconds, default 30 s. Torque and power in Boost are fixed by the hardware and are not user adjustable. On the M2S the full 1500 W / 150 Nm requires the <strong>FP700</strong> or the <strong>RS800</strong> pack; with the FS600, FS800 and RS600 peak power stays at 1300 W.</p>
+                                    <p>Adjustable from 1 to 60 seconds, default 30 s. Torque and power in Boost are fixed by the hardware and are not user adjustable. On the M2S the full 1500 W / 150 Nm requires the <strong>FP700</strong> or the <strong>RS800</strong> pack; with the FS600, FS800 and RS600 peak power stays at 1300 W. On the M1 Boost is 120 Nm with a 1000 W peak.</p>
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Battery Packs</h4>
@@ -1036,7 +1120,7 @@
                                 <strong>Community-confirmed:</strong> the 15-level support table (motor output as % of rider input, see the table above).<br>
                                 <strong>What is this project's own calibration:</strong> the per-mode level bands (ECO 1-7, AUTO 3-11, TRAIL 6-13, TURBO 8-15), the W/kg targets and the range/runtime estimate. These are tuning assumptions, not Avinox specifications.<br>
                                 <strong>How the range and runtime estimate works:</strong> the energy a kilometre needs is set by the ground, not by the mode; the mode decides how much of it the motor supplies — its <strong>motor share</strong>, motor over motor plus rider at your input (a range mode such as AUTO counts at the middle of its levels). On two real rides both held: at the same gradient the total energy per km barely changed between ECO and AUTO, and the motor share matched the assist ratio. So once the motor does most of the work, more assist adds little per kilometre: the difference shows <strong>per hour</strong>, because a stronger mode climbs faster.
-                                Without rides the Tuner uses the Route model on a reference ground (15 m of climbing per km, mixed surface), anchored on the DJI stock modes. With rides loaded it uses <strong>your rides' ground</strong> and splits your measured consumption between the modes by their motor share against the one measured on the rides. Runtime uses a moving speed that grows with the total power on climbs, fitted on those two rides (8.5 km/h in ECO, 10.3 km/h in AUTO on 7–12% climbs). It is a personal estimate, not a guarantee.
+                                Without rides the Tuner uses the plan model on a reference ground (15 m of climbing per km, mixed surface), anchored on the DJI stock modes. With rides loaded it uses <strong>your rides' ground</strong> and splits your measured consumption between the modes by their motor share against the one measured on the rides. Runtime uses a moving speed that grows with the total power on climbs, fitted on those two rides (8.5 km/h in ECO, 10.3 km/h in AUTO on 7–12% climbs). It is a personal estimate, not a guarantee.
                             </p>
                         </div>
                     </section>
@@ -1119,7 +1203,8 @@
                                 </div>
                                 <div class="kb-tile">
                                     <h4>What is remembered</h4>
-                                    <p>Tuner values and W/kg sliders, the theme, the graph order and which graphs are pinned — all stored locally in the browser, never uploaded. <strong>Your loaded routes and rides are kept on this device too</strong> (IndexedDB): a refresh re-parses them and puts the page back the way you left it, quietly. The raw files are never uploaded anywhere. <strong>The calibration is stored as well</strong>: your measured Wh/km keeps scaling the Tuner, the Route analysis and every planned route even after the recordings are cleared or replaced — the <em>Saved calibration</em> card says so, and <em>Remove calibration</em> takes it back to the generic model.</p>
+                                    <p>Tuner values and W/kg sliders, the theme, the graph order and which graphs are pinned — all stored locally in the browser, never uploaded. <strong>Your loaded routes and rides are kept on this device too</strong> (IndexedDB): a refresh re-parses them and puts the page back the way you left it, quietly. The raw files are never uploaded anywhere. <strong>The calibration is stored as well</strong>: your measured Wh/km keeps scaling the Tuner, the plan analysis and every planned route even after the recordings are cleared or replaced — the <em>Saved calibration</em> card says so, and <em>Remove calibration</em> takes it back to the generic model.</p>
+                                    <p><strong>The hosted version adds an optional Avinox cloud import.</strong> It is not part of this public base: here the app works with local files, and no file leaves the device except the OpenStreetMap surface request described above.</p>
                                 </div>
                                 <div class="kb-tile">
                                     <h4>Export, import, clear</h4>

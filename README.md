@@ -14,9 +14,8 @@ salite ha, e come impostare le modalità su misura.
 > [docs/WHY-PRIVATE.md](docs/WHY-PRIVATE.md) · regole di allineamento:
 > [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
 >
-> **Stato del codice pubblico:** la base è ferma alla 2.0.0; M1, modalità selezionabili e
-> Routes & Calibration sono nella versione hosted e verranno sincronizzate nel pubblico secondo
-> `docs/PUBLIC-SYNC.md`.
+> **Stato del codice pubblico:** la base include M1, modalità selezionabili e Routes &
+> Calibration; l'import cloud Avinox resta un overlay privato disponibile nella versione hosted.
 
 ## Le due schede
 
@@ -41,20 +40,20 @@ blocchi richiudibili con la cifra chiave nell'intestazione; verdetto e consumo r
 visibili. L'analisi legge i valori del Tuner e li segue: se cambi peso, cadenza o potenza nel
 Tuner, viene ricalcolata da sola.
 
-### Novità nella versione hosted
+### Funzioni condivise e hosted
 
-- Supporto al motore **M1** e stime aggiornate per il pacco da **700 Wh**.
+- Supporto al motore **M1** e stime aggiornate per il pacco da **700 Wh** (in questa base).
 - **Modalità di assistenza selezionabili**: cliccando le card si include o esclude una modalità,
-  con almeno una attiva; stime e distribuzione del percorso si adattano. Design in
-  [docs/MODE-FILTER-PLAN.md](docs/MODE-FILTER-PLAN.md).
+  con almeno una attiva; stime e distribuzione del percorso si adattano (in questa base). Design
+  in [docs/MODE-FILTER-PLAN.md](docs/MODE-FILTER-PLAN.md).
 - **Routes & Calibration**: due viste, **Plan a route** e **Rides**, con **Expand all /
   Collapse all**; la calibrazione è in fondo a Rides e il dettaglio del giro mostra misurato vs
-  modello. Design in [docs/ROUTE-UI-REFACTOR.md](docs/ROUTE-UI-REFACTOR.md).
-- **Import cloud Avinox opzionale**, mantenuto nell'overlay privato: la base pubblica non lo
-  include.
+  modello (in questa base). Design in [docs/ROUTE-UI-REFACTOR.md](docs/ROUTE-UI-REFACTOR.md).
+- **Import cloud Avinox opzionale**: solo nella versione hosted, nell'overlay privato; la base
+  pubblica non lo include.
 
-Il codice condiviso di queste funzioni verrà allineato al repo pubblico; lo stato e le regole
-sono in [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
+Le funzioni condivise sono già in questa base; l'import cloud resta nell'overlay privato. Regole
+in [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
 
 ### Affidabilità dei numeri
 
@@ -151,8 +150,8 @@ modes the terrain calls for.
 > [docs/WHY-PRIVATE.md](docs/WHY-PRIVATE.md) · sync rules:
 > [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
 >
-> **Public code status:** the base is at 2.0.0; M1, selectable modes and Routes & Calibration are
-> in the hosted app and will be synced here according to `docs/PUBLIC-SYNC.md`.
+> **Public code status:** the base includes M1, selectable modes and Routes & Calibration; the
+> Avinox cloud import remains a private overlay available in the hosted app.
 
 ## The two tabs
 
@@ -177,20 +176,20 @@ blocks whose header carries the key figure; the verdict and the consumption stay
 analysis reads the Tuner's values and follows them: change weight, cadence or rider power there and
 it recalculates by itself.
 
-### What's new in the hosted app
+### Shared features and hosted
 
-- **M1** motor support and updated estimates for the **700 Wh** pack.
+- **M1** motor support and updated estimates for the **700 Wh** pack (in this base).
 - **Selectable assist modes**: click a card to include or exclude a mode, with at least one active;
-  the estimates and the route distribution follow the selection. Design in
+  the estimates and the route distribution follow the selection (in this base). Design in
   [docs/MODE-FILTER-PLAN.md](docs/MODE-FILTER-PLAN.md).
 - **Routes & Calibration**: two views, **Plan a route** and **Rides**, with **Expand all /
   Collapse all**; calibration sits at the bottom of Rides and the selected ride shows measured vs
-  model. Design in [docs/ROUTE-UI-REFACTOR.md](docs/ROUTE-UI-REFACTOR.md).
-- **Optional Avinox cloud import**, maintained in the private overlay: the public base does not
+  model (in this base). Design in [docs/ROUTE-UI-REFACTOR.md](docs/ROUTE-UI-REFACTOR.md).
+- **Optional Avinox cloud import**: hosted only, in the private overlay; the public base does not
   include it.
 
-The shared code for these features will be synced into the public repo; state and rules are in
-[docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
+The shared features are already in this base; the cloud import remains in the private overlay.
+Rules in [docs/PUBLIC-SYNC.md](docs/PUBLIC-SYNC.md).
 
 ### How trustworthy the numbers are
 

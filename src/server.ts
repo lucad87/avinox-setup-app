@@ -5,6 +5,7 @@ import {
     MeasuredRides,
     ModeKey,
     clamp,
+    readModeKeys,
     dominantSurfaceVoiceOf,
     estimateRouteEnergy,
     modeMixFor,
@@ -77,6 +78,16 @@ const BIKES: Record<string, BikeSpec> = {
         boostPower: 1100,
         boostDurationDefault: 30,
         note: 'Up to 1100 W and 125 Nm it behaves like the M2S.'
+    },
+    M1: {
+        id: 'M1',
+        name: 'Avinox M1',
+        maxTorque: 105,
+        maxPower: 1000,
+        boostTorque: 120,
+        boostPower: 1000,
+        boostDurationDefault: 30,
+        note: 'M1: 105 Nm regular assist, 120 Nm Boost, 1000 W peak. The measured M1 rides use an 800 Wh pack; select the pack the bike actually has.'
     }
 };
 
@@ -184,6 +195,52 @@ const STOCK_MODES: Array<{ key: string; label: string; minLevel: number; level: 
     { key: 'turbo', label: 'TURBO', minLevel: 13, level: 13, maxPower: 1300, maxTorque: 130 }
 ];
 
+/* The levels are the factory reference; the power and torque caps cannot
+   exceed the motor the profile is for. The M2 and M1 use the same bands and
+   levels, but their own maxima: the M2S stock table is not copied onto them. */
+function stockModesFor(bike: BikeSpec) {
+    return STOCK_MODES.map((mode) => ({
+        ...mode,
+        maxPower: Math.min(mode.maxPower, bike.maxPower),
+        maxTorque: Math.min(mode.maxTorque, bike.maxTorque)
+    }));
+}
+
+/* Best/worst of the selected modes and the expected value of their mix, so
+   the Tuner can say "with these modes: X-Y km, Z-W hours" instead of
+   pretending a single mode is the plan. */
+function rangeBandOf(selected: ModeKey[], ranges: ReturnType<typeof tunerRanges>) {
+    const items = selected
+        .map((key) => ({ key, ...ranges.modes[key] }))
+        .filter((item) => item.range > 0 && item.whPerKm > 0);
+    if (!items.length) return null;
+    const best = items.reduce((a, b) => (b.range > a.range ? b : a));
+    const worst = items.reduce((a, b) => (b.range < a.range ? b : a));
+    let total = 0;
+    let invRange = 0;
+    let invSpeed = 0;
+    for (const item of items) {
+        const weight = ranges.selectedMix[item.key] || 0;
+        if (!(weight > 0)) continue;
+        total += weight;
+        invRange += weight / item.range;
+        invSpeed += weight / item.speedKmH;
+    }
+    const expectedRange = total > 0 && invRange > 0 ? total / invRange : null;
+    const expectedSpeed = total > 0 && invSpeed > 0 ? total / invSpeed : null;
+    const expectedRuntime = expectedRange != null && expectedSpeed
+        ? expectedRange / expectedSpeed
+        : null;
+    return {
+        rangeMin: Math.round(worst.range),
+        rangeMax: Math.round(best.range),
+        runtimeMin: Math.round(worst.runtime * 10) / 10,
+        runtimeMax: Math.round(best.runtime * 10) / 10,
+        rangeExpected: expectedRange == null ? null : Math.round(expectedRange),
+        runtimeExpected: expectedRuntime == null ? null : Math.round(expectedRuntime * 10) / 10
+    };
+}
+
 /** Human-readable % of rider input for a level, e.g. "360%". */
 function pctOfLevel(level: number): string {
     return `${Math.round(ratioOfLevel(level) * 100)}%`;
@@ -258,6 +315,10 @@ const MODES: ModeBlueprint[] = [
         desc: 'Maximum output. Fixed level, high consumption.'
     }
 ];
+
+function modeLabelOf(key: ModeKey): string {
+    return MODES.find((mode) => mode.key === key)?.label ?? key.toUpperCase();
+}
 
 /* ---------------------------- UTILITIES ---------------------------- */
 
@@ -381,6 +442,10 @@ function buildMode(
 
 app.post('/api/calculate', (req: Request, res: Response) => {
     const body = req.body ?? {};
+    const selectedModes = readModeKeys(body.modes);
+    if (!selectedModes) {
+        return res.status(400).json({ error: 'Select at least one assist mode: ECO, AUTO, TRAIL or TURBO.' });
+    }
 
     const riderWeight = parseFloat(body.riderWeight);
     const bikeWeight = parseFloat(body.bikeWeight);
@@ -500,7 +565,8 @@ app.post('/api/calculate', (req: Request, res: Response) => {
 
     // Stock DJI modes (reference): expected draw with the same rider model,
     // using each stock mode's level, power cap and torque cap.
-    const stockTypical = Object.fromEntries(STOCK_MODES.map((s) => [s.key, Math.round(Math.min(
+    const stockModes = stockModesFor(bike);
+    const stockTypical = Object.fromEntries(stockModes.map((s) => [s.key, Math.round(Math.min(
         ratioOfRange(s.minLevel, s.level) * pRider,
         s.maxPower,
         (s.maxTorque * rpm) / 9.55
@@ -514,20 +580,28 @@ app.post('/api/calculate', (req: Request, res: Response) => {
         riderW: pRider,
         modeMotorW: Object.fromEntries(MODE_KEYS.map((k) => [k, byKey[k].typicalPower])) as Record<ModeKey, number>,
         stockMotorW: stockTypical,
-        real: readMeasuredRides(body)
+        real: readMeasuredRides(body),
+        modes: selectedModes
     });
     const basedOnRealRides = ranges.personal.applied;
     const modes = Object.fromEntries(MODE_KEYS.map((k) =>
         [k, { ...byKey[k], ...ranges.modes[k], basedOnRealRides }]));
-    const stock = STOCK_MODES.map((s) => ({
-        key: s.key,
-        label: s.label,
-        typicalPower: stockTypical[s.key as ModeKey],
-        ...ranges.stock[s.key as ModeKey]
-    }));
+    const stock = stockModes
+        .filter((s) => selectedModes.includes(s.key as ModeKey))
+        .map((s) => ({
+            key: s.key,
+            label: s.label,
+            maxPower: s.maxPower,
+            maxTorque: s.maxTorque,
+            typicalPower: stockTypical[s.key as ModeKey],
+            ...ranges.stock[s.key as ModeKey]
+        }));
+    const rangeBand = rangeBandOf(selectedModes, ranges);
 
     return res.json({
         bike,
+        selectedModes,
+        rangeBand,
         totalWeight,
         cadence: round(rpm),
         riderPower: round(pRider),
@@ -614,6 +688,10 @@ function readRouteEnergy(body: Record<string, unknown>, km: number, hm: number, 
 
 app.post('/api/calculate-mission', (req: Request, res: Response) => {
     const body = req.body ?? {};
+    const selectedModes = readModeKeys(body.modes);
+    if (!selectedModes) {
+        return res.status(400).json({ error: 'Select at least one assist mode: ECO, AUTO, TRAIL or TURBO.' });
+    }
 
     const riderWeight = parseFloat(body.riderWeight);
     const bikeWeight = parseFloat(body.bikeWeight);
@@ -641,30 +719,43 @@ app.post('/api/calculate-mission', (req: Request, res: Response) => {
     // Altitude share and profile usage planning (pie chart logic)
     const climbRatio = energyClimb / (energyFlat + energyClimb || 1);
 
-    const mix = modeMixFor(climbRatio);
-    let ecoPercent = 100 * mix.eco;
-    let autoPercent = 100 * mix.auto;
-    let trailPercent = 100 * mix.trail;
-    let turboPercent = 100 * mix.turbo;
+    const mix = modeMixFor(climbRatio, selectedModes);
+    const percent = {
+        eco: 100 * mix.eco,
+        auto: 100 * mix.auto,
+        trail: 100 * mix.trail,
+        turbo: 100 * mix.turbo
+    } as Record<ModeKey, number>;
 
     if (!feasible) {
-        // On a critical loop, cut Turbo and Trail hard to force ECO/AUTO usage.
-        turboPercent = turboPercent * Math.pow(scalingFactor, 2);
-        trailPercent = trailPercent * scalingFactor;
-        autoPercent = autoPercent * (0.4 + 0.6 * scalingFactor);
-        ecoPercent = 100 - (turboPercent + trailPercent + autoPercent);
+        // On a critical loop, cut Turbo and Trail hard and give the balance to
+        // the lowest selected mode (ECO when it is in the set).
+        if (selectedModes.includes('turbo')) percent.turbo *= Math.pow(scalingFactor, 2);
+        if (selectedModes.includes('trail')) percent.trail *= scalingFactor;
+        if (selectedModes.includes('auto')) percent.auto *= (0.4 + 0.6 * scalingFactor);
     }
 
-    const totalPercentSum = ecoPercent + autoPercent + trailPercent + turboPercent;
-    const distribution = {
-        eco: Math.max(0, Math.round((ecoPercent / totalPercentSum) * 100)),
-        auto: Math.max(0, Math.round((autoPercent / totalPercentSum) * 100)),
-        trail: Math.max(0, Math.round((trailPercent / totalPercentSum) * 100)),
-        turbo: Math.max(0, Math.round((turboPercent / totalPercentSum) * 100))
-    };
+    /* The lowest selected mode carries the remainder: the old endpoint always
+       used ECO, but ECO may be one of the excluded modes now. */
+    const baseMode = selectedModes[0];
+    const otherPercent = selectedModes
+        .filter((key) => key !== baseMode)
+        .reduce((sum, key) => sum + percent[key], 0);
+    percent[baseMode] = Math.max(0, 100 - otherPercent);
 
-    const finalSum = distribution.eco + distribution.auto + distribution.trail + distribution.turbo;
-    if (finalSum !== 100) distribution.eco += (100 - finalSum);
+    const distribution = { eco: 0, auto: 0, trail: 0, turbo: 0 } as Record<ModeKey, number>;
+    for (const key of selectedModes) distribution[key] = Math.max(0, Math.round(percent[key]));
+    const finalSum = selectedModes.reduce((sum, key) => sum + distribution[key], 0);
+    distribution[baseMode] += 100 - finalSum;
+
+    const steepShare = gradeDistribution
+        ? gradeDistribution.steep + gradeDistribution.extreme
+        : 0;
+    const modeWarning = steepShare >= 12
+        && !selectedModes.includes('trail')
+        && !selectedModes.includes('turbo')
+        ? `The steepest ${Math.round(steepShare)}% of the route is above the selected modes (${selectedModes.map(modeLabelOf).join(' / ')}); the estimate assumes you can climb it with them.`
+        : null;
 
     const ecoWkg = Math.max(0.75, 1.36 * scalingFactor);
     const autoWkg = Math.max(1.50, 2.73 * scalingFactor);
@@ -708,6 +799,8 @@ app.post('/api/calculate-mission', (req: Request, res: Response) => {
         feasible,
         energyRequired: energy.required,
         scalingFactor,
+        selectedModes,
+        modeWarning,
         distribution,
         bike,
         energy: {
@@ -787,6 +880,10 @@ interface ProposedMode {
 
 app.post('/api/route-modes', (req: Request, res: Response) => {
     const body = req.body ?? {};
+    const selectedModes = readModeKeys(body.modes);
+    if (!selectedModes) {
+        return res.status(400).json({ error: 'Select at least one assist mode: ECO, AUTO, TRAIL or TURBO.' });
+    }
 
     const riderWeight = parseFloat(body.riderWeight);
     const bikeWeight = parseFloat(body.bikeWeight);
@@ -824,6 +921,13 @@ app.post('/api/route-modes', (req: Request, res: Response) => {
     const torqueFactor = energy.surfaceTorqueFactor;
 
     const notes: string[] = [];
+
+    if (steepShare >= 12 && !selectedModes.includes('trail') && !selectedModes.includes('turbo')) {
+        notes.push(
+            `The steepest ${Math.round(steepShare)}% of the route is above the selected modes `
+            + `(${selectedModes.map(modeLabelOf).join(' / ')}): the estimate assumes you can climb it with them.`
+        );
+    }
 
     if (torqueFactor < 1) {
         notes.push(
@@ -918,6 +1022,7 @@ app.post('/api/route-modes', (req: Request, res: Response) => {
         energyEstimated: Math.round(energy.estimated),
         usableWh: Math.round(energy.usableWh),
         basedOnRealRides: energy.personal.applied,
+        selectedModes,
         tightOnBattery,
         steepShare: Math.round(steepShare * 10) / 10,
         climbCount,
