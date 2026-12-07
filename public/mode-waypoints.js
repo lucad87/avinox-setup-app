@@ -4,7 +4,7 @@
  * Komoot or any navigation app that alerts at waypoints tells the rider, on
  * the watch or the phone, when to change mode without watching the profile.
  *
- * Everything comes from what the Route tab already computed; nothing new is
+ * Everything comes from what the Routes & Calibration tab already computed; nothing new is
  * modelled here:
  *   - the climbs detected by route-file.js (start, end, gain, grade);
  *   - the custom modes proposed for the route (ENDURANCE, CLIMB, TECH, RESERVE);

@@ -42,7 +42,7 @@ function sampleFields(s) {
     return f;
 }
 
-function buildProto(samples, { rideId = 1, ascent = 0, descent = 0 } = {}) {
+function buildProto(samples, { rideId = 1, ascent = 0, descent = 0, serial = '' } = {}) {
     const frames = samples.map((s) => {
         const msg = Buffer.from(sampleFields(s));
         const head = Buffer.alloc(4);
@@ -59,6 +59,7 @@ function buildProto(samples, { rideId = 1, ascent = 0, descent = 0 } = {}) {
     header.writeUInt32LE(end, 14);
     header.writeFloatLE(ascent, 22);
     header.writeFloatLE(descent, 26);
+    if (serial) header.write(serial.slice(0, 18), 110, 'latin1');
     const file = Buffer.concat([header, ...frames]);
     return file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
 }

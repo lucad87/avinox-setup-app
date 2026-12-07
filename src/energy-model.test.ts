@@ -20,6 +20,7 @@ import {
     normaliseSurfaceMix,
     packEfficiencyOf,
     personalFactorOf,
+    readModeKeys,
     reservePercentOf,
     softRampOf,
     surfaceIdOf,
@@ -332,4 +333,36 @@ test('the mode mix covers the whole distance on any terrain', () => {
         const m = modeMixFor(c);
         assert.ok(Math.abs(m.eco + m.auto + m.trail + m.turbo - 1) < 1e-12);
     }
+});
+
+test('a subset of the modes renormalises the mix and zeroes the others', () => {
+    const base = modeMixFor(0.5);
+    const m = modeMixFor(0.5, ['eco', 'auto']);
+    assert.equal(m.trail, 0);
+    assert.equal(m.turbo, 0);
+    assert.ok(Math.abs(m.eco + m.auto - 1) < 1e-12);
+    assert.ok(Math.abs(m.eco - base.eco / (base.eco + base.auto)) < 1e-12);
+    const one = modeMixFor(0.5, ['turbo']);
+    assert.equal(one.turbo, 1);
+    assert.equal(one.eco, 0);
+});
+
+test('readModeKeys accepts absent, subset and string, and refuses empty or unknown', () => {
+    assert.deepEqual(readModeKeys(undefined), ['eco', 'auto', 'trail', 'turbo']);
+    assert.deepEqual(readModeKeys('auto,eco,auto'), ['eco', 'auto']);
+    assert.deepEqual(readModeKeys(['trail']), ['trail']);
+    assert.equal(readModeKeys(''), null);
+    assert.equal(readModeKeys([]), null);
+    assert.equal(readModeKeys('bogus'), null);
+});
+
+test('filtering the modes keeps each mode\'s own range and changes only the plan mix', () => {
+    const all = tuner();
+    const filtered = tuner({ modes: ['eco', 'auto'] });
+    assert.deepEqual(filtered.modes.eco, all.modes.eco);
+    assert.deepEqual(filtered.modes.auto, all.modes.auto);
+    assert.equal(filtered.referenceWhPerKm, all.referenceWhPerKm);
+    assert.equal(filtered.selectedMix.trail, 0);
+    assert.equal(filtered.selectedMix.turbo, 0);
+    assert.ok(Math.abs(filtered.selectedMix.eco + filtered.selectedMix.auto - 1) < 1e-12);
 });

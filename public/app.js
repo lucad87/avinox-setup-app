@@ -102,6 +102,10 @@ function setCalibration(cal) {
         else localStorage.removeItem(CALIBRATION_KEY);
     } catch (e) { /* ignore */ }
     renderCalibrationState();
+    /* A route that is already on screen was scaled by the old factor: bring
+       it in step with the new one. The ride detail refreshes its projection
+       separately, in selectRide(). */
+    if (typeof parsedRoute !== 'undefined' && parsedRoute) applyRouteSelection();
 }
 
 /* The client guards on the PHYSICAL measurement only (Wh/km). The factor it
@@ -394,11 +398,6 @@ function setSurfaceOsmStatus(text, warn) {
    otherwise the selected ride's own GPS track. */
 function surfaceOsmPoints() {
     if (Array.isArray(routePoints) && routePoints.length > 1) return routePoints;
-    const ride = (typeof loadedRides !== 'undefined' && loadedRides[selectedRideIndex]) || null;
-    if (ride) {
-        const points = rideTrackPoints(ride);
-        if (points.length > 1) return points;
-    }
     return [];
 }
 
@@ -416,7 +415,7 @@ function onSurfaceOsmClick() {
     }
     const points = surfaceOsmPoints();
     if (points.length < 2) {
-        setSurfaceOsmStatus('Load a route or a ride first.', true);
+        setSurfaceOsmStatus('Load a route first.', true);
         return;
     }
     surfaceOsmBusy = true;
@@ -600,7 +599,8 @@ async function storedRides() {
 
 /* Bring back what the user had loaded, through the same load path (so there
    is one parser, one analysis, one renderer) but quietly: no notice, no
-   "rides analyzed" dialog - the page should simply be as they left it. */
+   "rides analyzed" dialog - the page should simply be as they left it.
+   A planned route and recorded rides now live side by side: restore both. */
 async function restoreStoredFiles() {
     if (!idbAvailable()) return;
     let all = [];
@@ -612,19 +612,18 @@ async function restoreStoredFiles() {
 
     try {
         if (route && route.bytes) {
-            setFileStatus('Restoring the route you had loaded…', 'info');
+            setPlanStatus('Restoring the route you had loaded…', 'info');
             await handleRouteFile(new File([route.bytes], route.name, { type: route.type || '' }), { restore: true });
-            setFileStatus('Restored ' + route.name + ' from this device.', 'ok');
-            return;
+            setPlanStatus('Restored ' + route.name + ' from this device.', 'ok');
         }
         if (rides.length) {
-            setFileStatus('Restoring your rides…', 'info');
+            setRidesStatus('Restoring your rides…', 'info');
             const files = rides.map((r) => new File([r.bytes], r.name, { type: r.type || '' }));
             await handleProtoFiles(files, {
                 restore: true,
                 selectedIndex: state && typeof state.selectedIndex === 'number' ? state.selectedIndex : undefined
             });
-            setFileStatus('Restored ' + loadedRides.length + ' ride(s) from this device.', 'ok');
+            setRidesStatus('Restored ' + loadedRides.length + ' ride(s) from this device.', 'ok');
         }
     } catch (e) { /* a corrupt record must not break the page */ }
 }
@@ -783,16 +782,23 @@ function renderCalibrationState() {
         } else {
             badge.className = 'badge badge-ok';
         }
-        /* The Tuner's own invitation disappears as soon as there is a factor. */
-        const cta = document.getElementById('tunerCalibrationCta');
-        if (cta) cta.classList.add('hidden');
         const calState = document.getElementById('calibrationState');
         if (calState) {
             const count = loadedRides.length;
+            /* A ride can be loaded and still left out of the measurement (no
+               usable motor data): the average is over the rides actually used.
+               Older saved calibrations carry no counts, so fall back to the
+               loaded rides. */
+            const used = Number.isFinite(cal.usedRides) ? cal.usedRides : count;
+            const total = Number.isFinite(cal.totalRides) ? cal.totalRides : count;
+            const ridesLabel = count === 0
+                ? 'saved'
+                : (used < total
+                    ? used + ' of ' + total + ' rides'
+                    : (used === 1 ? 'this ride' : 'average of ' + used + ' rides'));
             calState.innerText = implausible
                 ? 'measurement not applied'
-                : (cal.whPerKm ? cal.whPerKm + ' Wh/km · ' : '')
-                    + (count === 0 ? 'saved' : (count === 1 ? 'this ride' : 'average of ' + count + ' rides'));
+                : (cal.whPerKm ? cal.whPerKm + ' Wh/km · ' : '') + ridesLabel;
         }
         /* Out of the sane window: say it, in the card and in the Tuner. */
         const anomaly = document.getElementById('calibrationAnomaly');
@@ -860,10 +866,12 @@ function renderCalibrationState() {
                 /* The visible analysis was scaled by that factor: recompute
                    it, or the energy card would keep quoting a calibration
                    that no longer exists. */
-                if (routeStats || loadedRides.length) {
+                const results = document.getElementById('missionResults');
+                if (results && !results.classList.contains('hidden')) {
                     document.getElementById('missionForm')
                         .dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
                 }
+                if (loadedRides.length) renderRideDetail(selectedRideIndex);
             });
         }
     } else {
@@ -872,9 +880,6 @@ function renderCalibrationState() {
             tunerState.innerText = 'not calibrated';
             tunerState.className = 'kv-value';
         }
-        /* No factor at all: invite the user to the Route loader. */
-        const cta = document.getElementById('tunerCalibrationCta');
-        if (cta) cta.classList.remove('hidden');
         const calState = document.getElementById('calibrationState');
         if (calState) calState.innerText = '';
         if (summary) summary.classList.add('hidden');
@@ -888,6 +893,43 @@ function renderCalibrationState() {
             anomalyEmpty.classList.toggle('hidden', !extraEmpty);
             anomalyEmpty.innerHTML = extraEmpty;
         }
+    }
+    const tunerHint = document.getElementById('tunerCalibrationHint');
+    if (tunerHint) {
+        tunerHint.innerText = cal
+            ? 'Measured on your rides. Open the card to review the measurement or remove it.'
+            : 'These estimates are still generic. Load a recorded ride (.proto) to measure what your bike really consumes.';
+    }
+    renderPlanCalibrationChip();
+}
+
+/* The Plan view needs to know, before any analysis, whether the numbers are
+   generic or personal. The full card lives in Rides; this is the one-line
+   pointer. */
+function renderPlanCalibrationChip() {
+    const el = document.getElementById('planCalibrationChip');
+    if (!el) return;
+    const cal = getCalibration();
+    if (cal && !calibrationIsImplausible(cal)) {
+        const used = Number.isFinite(cal.usedRides) ? cal.usedRides : null;
+        const label = used == null
+            ? 'Calibrated'
+            : 'Calibrated on ' + used + (used === 1 ? ' ride' : ' rides');
+        el.innerHTML = '<span class="plan-calibration-text"><strong>' + label + '</strong> · '
+            + (cal.whPerKm ? cal.whPerKm + ' Wh/km' : 'saved') + '</span> '
+            + '<button type="button" class="link-btn" id="planCalibrationManage">Manage in Rides</button>';
+    } else {
+        el.innerHTML = '<span class="plan-calibration-text"><strong>Generic model</strong> · '
+            + 'calibrate it on your rides</span> '
+            + '<button type="button" class="link-btn" id="planCalibrationManage">Open Rides</button>';
+    }
+    el.classList.remove('hidden');
+    const btn = document.getElementById('planCalibrationManage');
+    if (btn) {
+        btn.addEventListener('click', () => openRidesCard(
+            (cal && !calibrationIsImplausible(cal)) ? 'ridesCalibration' : 'ridesLoadCard',
+            true
+        ));
     }
 }
 
@@ -2111,55 +2153,81 @@ function rebuildRideGraphs() {
 }
 
 function renderRideInsights() {
-    const wrap = document.getElementById("rideInsights");
+    const wrap = document.getElementById('rideInsights');
     if (!wrap) return;
-    const ridesCal = document.getElementById("ridesCalibration");
-    const selector = document.getElementById("rideSelector");
-    const pickerRow = document.getElementById("ridePickerRow");
-    if (!ridesCal || !selector) return;
+    const library = document.getElementById('rideLibrary');
+    const libraryCard = document.getElementById('ridesLibrary');
+    const empty = document.getElementById('ridesEmpty');
+    if (!library || !libraryCard || !empty) return;
 
     const hasRides = loadedRides.length > 0;
-    const hasCal = !!getCalibration();
-    wrap.classList.toggle("hidden", !hasRides);
-    ridesCal.classList.toggle("hidden", !(hasRides || hasCal));
-    const standalone = !hasRides && hasCal;
-    ridesCal.classList.toggle("standalone", standalone);
-    const titleText = document.getElementById("calibrationTitleText");
-    if (titleText) titleText.innerText = standalone ? "Saved calibration" : "Calibration";
-    const standaloneNote = document.getElementById("calibrationStandaloneNote");
-    if (standaloneNote) standaloneNote.classList.toggle("hidden", !standalone);
-    if (pickerRow) pickerRow.classList.toggle("hidden", !hasRides);
-
-
-    selector.innerHTML = "";
-    loadedRides.forEach((r, i) => {
-        const opt = document.createElement("option");
-        opt.value = String(i);
-        const km = r.samples.length ? (r.samples.at(-1).distanceKm || 0).toFixed(1) : "?";
-        const d = r.metadata.start ? new Date(r.metadata.start * 1000).toLocaleDateString() : "";
-        opt.textContent = (d ? d + " - " : "") + km + " km - " + r.metadata.samples + " samples";
-        selector.appendChild(opt);
-    });
     if (selectedRideIndex >= loadedRides.length) selectedRideIndex = loadedRides.length - 1;
     if (selectedRideIndex < 0) selectedRideIndex = 0;
-    selector.value = String(selectedRideIndex);
 
-    if (hasRides) buildRideGraphs(loadedRides[selectedRideIndex], lastRideAnalysis);
-    if (hasRides) buildRideMap(loadedRides[selectedRideIndex]);
+    wrap.classList.toggle('hidden', !hasRides);
+    libraryCard.classList.toggle('hidden', !hasRides);
+    empty.classList.toggle('hidden', hasRides);
+    if (!hasRides) {
+        library.innerHTML = '';
+        const dataState = document.getElementById('rideDataState');
+        if (dataState) dataState.innerText = '';
+        const libraryState = document.getElementById('ridesLibraryState');
+        if (libraryState) libraryState.innerText = '';
+        updateRidesLoadState();
+        return;
+    }
+
+    library.innerHTML = loadedRides.map((r, i) => {
+        const km = r.samples.length ? (r.samples.at(-1).distanceKm || 0).toFixed(1) : '?';
+        const d = r.metadata.start ? new Date(r.metadata.start * 1000).toLocaleDateString() : '';
+        const measured = measureRide(r);
+        const problem = rideMeasurementProblem(r);
+        const sub = [
+            r.metadata.ascent ? '+' + Math.round(r.metadata.ascent) + ' m' : '',
+            measured ? measured.whPerKm + ' Wh/km' : 'no measurement',
+            problem ? 'excluded from calibration' : ''
+        ].filter(Boolean).join(' · ');
+        return '<button type="button" class="ride-library-row' + (i === selectedRideIndex ? ' is-active' : '')
+            + '" data-ride="' + i + '">'
+            + '<span class="ride-library-main">' + escapeHtml((d ? d + ' · ' : '') + km + ' km') + '</span>'
+            + '<span class="ride-library-sub">' + escapeHtml(sub) + '</span>'
+            + '</button>';
+    }).join('');
+
+    buildRideGraphs(loadedRides[selectedRideIndex], lastRideAnalysis);
+    buildRideMap(loadedRides[selectedRideIndex]);
 
     /* The collapsed header has to say what is behind it. */
-    const graphsWrap = document.getElementById("rideGraphsWrap");
-    const graphCount = graphsWrap ? graphsWrap.querySelectorAll("#rideGraphs .ride-graph").length : 0;
-    const label = document.getElementById("graphsToggleLabel");
-    if (label) label.innerText = graphCount ? "Sensor graphs (" + graphCount + ")" : "Sensor graphs";
-    const state = document.getElementById("rideDataState");
+    const graphsWrap = document.getElementById('rideGraphsWrap');
+    const graphCount = graphsWrap ? graphsWrap.querySelectorAll('#rideGraphs .ride-graph').length : 0;
+    const label = document.getElementById('graphsToggleLabel');
+    if (label) label.innerText = graphCount ? 'Sensor graphs (' + graphCount + ')' : 'Sensor graphs';
+    const state = document.getElementById('rideDataState');
     if (state) {
         const r = loadedRides[selectedRideIndex];
-        state.innerText = (hasRides && r)
-            ? [graphCount ? graphCount + " graphs" : "", r.label].filter(Boolean).join(" · ")
-            : "";
+        state.innerText = r
+            ? [graphCount ? graphCount + ' graphs' : '', r.label].filter(Boolean).join(' · ')
+            : '';
     }
-    updateRouteLoadState();
+    const libraryState = document.getElementById('ridesLibraryState');
+    if (libraryState) {
+        libraryState.innerText = loadedRides.length === 1
+            ? '1 ride'
+            : loadedRides.length + ' rides';
+    }
+    updateRidesLoadState();
+}
+
+/* Pick a ride to look at. The selection is only for the detail view: the
+   calibration still uses every loaded ride with a usable measurement. */
+function selectRide(index) {
+    const i = Number(index);
+    if (!Number.isFinite(i) || !loadedRides[i]) return;
+    selectedRideIndex = i;
+    storeSelectedRide(i);
+    renderRideInsights();
+    renderRideDetail(i);
+    renderCalibrationState();
 }
 
 function openChartModal(title, spec, labels, buckets) {
@@ -2192,19 +2260,14 @@ function openChartModal(title, spec, labels, buckets) {
 }
 
 function initCalibration() {
-    /* Ride selector: switching re-renders the graphs and re-runs the route
-       analysis for that ride. */
-    const selector = document.getElementById('rideSelector');
-    if (selector) {
-        selector.addEventListener('change', () => {
-            selectedRideIndex = parseInt(selector.value, 10) || 0;
-            /* Remember which ride the user was on: a refresh restores it. */
-            storeSelectedRide(selectedRideIndex);
-            if (loadedRides[selectedRideIndex]) {
-                buildRideGraphs(loadedRides[selectedRideIndex], lastRideAnalysis);
-                buildRideMap(loadedRides[selectedRideIndex]);
-                analyzeSelectedRide(selectedRideIndex);
-            }
+    /* Ride library: choosing a ride redraws its map and graphs and refreshes
+       the measured-vs-model card. */
+    const library = document.getElementById('rideLibrary');
+    if (library) {
+        library.addEventListener('click', (event) => {
+            const row = event.target.closest('.ride-library-row');
+            if (!row) return;
+            selectRide(parseInt(row.dataset.ride, 10));
         });
     }
 
@@ -2257,7 +2320,7 @@ async function handleProtoFiles(files, opts) {
     const restore = !!(opts && opts.restore);
     if (!files.length) return;
     try {
-        if (!restore) setFileStatus('Reading ' + files.length + ' ride file(s)…', 'info');
+        if (!restore) setRidesStatus('Reading ' + files.length + ' ride file(s)…', 'info');
 
         /* Each file becomes a separate ride in the library: charts show
            one ride at a time (selected in the dropdown). The calibration
@@ -2288,7 +2351,7 @@ async function handleProtoFiles(files, opts) {
 
         if (!added.length) {
             if (!restore) {
-                setFileStatus(skipped.length === 1
+                setRidesStatus(skipped.length === 1
                     ? 'That ride is already loaded.'
                     : 'These rides are already loaded.', 'info');
             }
@@ -2364,6 +2427,11 @@ async function handleProtoFiles(files, opts) {
                     distanceKm: parseFloat(analysis.summary.distanceKm) || 0,
                     realKm: Math.round(calKm * 10) / 10,
                     realHm: Math.round(calHm),
+                    /* How many rides the factor was actually measured on: the
+                       card distinguishes the average of the rides used from the
+                       rides that were loaded and left out. */
+                    usedRides: usedRides.length,
+                    totalRides: loadedRides.length,
                     rideLabel: (excluded.length
                         ? usedRides.length + ' of ' + loadedRides.length + ' rides'
                         : usedRides.length + ' ride(s)') + ' · ' + analysis.summary.distanceKm + ' km'
@@ -2372,11 +2440,8 @@ async function handleProtoFiles(files, opts) {
             } else {
                 setCalibration(null);
             }
-            /* A route file and recordings are two different things: loading
-               rides drops the loaded GPX/KML and its track. */
-            clearRouteFile();
             if (!restore) {
-                setFileStatus('Loaded ' + loadedRides.length + ' ride(s), ' + allSamples.length + ' samples.'
+                setRidesStatus('Loaded ' + loadedRides.length + ' ride(s), ' + allSamples.length + ' samples.'
                     + (excluded.length ? ' (' + excluded.length + ' left out of the calibration: no usable measurement)' : '')
                     + (skipped.length ? ' (' + skipped.length + ' already loaded, skipped)' : ''), 'ok');
             }
@@ -2385,22 +2450,17 @@ async function handleProtoFiles(files, opts) {
             selectedRideIndex = (wantedIndex != null && loadedRides[wantedIndex])
                 ? wantedIndex
                 : loadedRides.length - 1;
-            renderRideInsights();
-            /* The ride becomes the analyzed route: distance, elevation and
-               grade breakdown come from this recording. */
-            analyzeSelectedRide(selectedRideIndex);
-            /* Recalculate the Tuner and explain what changed: the estimates
-               now come from the real ride consumption. */
-            const before = lastCalcRes;
+            selectRide(selectedRideIndex);
+            /* Recalculate the Tuner: the ranges and the plan expectations now
+               come from the real ride consumption. The Route plan is not
+               touched; if it is loaded, the calibration makes it recalculate. */
             await updateSetup();
-            if (!restore) showRideSummary(before, lastCalcRes, analysis);
-            /* Loaded: shorten the page, with the graphs one click away. A
-               restore does the same silently - the page simply looks the way
-               the user left it. */
             updateRouteLoadState();
-            collapseAfterLoad('ride', { quiet: restore });
+            /* Loaded rides are in the library below: close the loader so the
+               first ride is visible without scrolling. */
+            if (routeSectionsAuto) setRouteSection('ridesLoad', false);
         } catch (err) {
-            if (!restore) setFileStatus(err.message, 'error');
+            if (!restore) setRidesStatus(err.message, 'error');
         }
 }
 
@@ -2534,38 +2594,9 @@ function renderCalibrationReport(analysis) {
         '<strong>dynamic</strong> one that grows with the gradient. Names are given only where they are confirmed ' +
         '(1 = ECO, 2 = TRAIL, 3 = TURBO, 4 = AUTO, 20 and up = custom modes). ' +
         'Route estimates use the whole-ride consumption, which counts every watt-hour in the file.</p>' +
-        '<button type="button" id="useRideAverages" class="btn btn-primary btn-block"' +
-        ((s.avgCadence && s.avgRiderPower) ? '' : ' disabled') + '>Use ride averages' +
-        ((s.avgCadence && s.avgRiderPower) ? ' — ' + s.avgCadence + ' RPM · ' + s.avgRiderPower + ' W' : '') +
-        '</button>' +
         '<p class="hint">Reading the values above and telling the Tuner which one is which mode is up to you: ' +
-        'the app does not map them, so it does not write targets by itself.</p>';
-    const useBtn = document.getElementById('useRideAverages');
-    if (useBtn && s.avgCadence && s.avgRiderPower) {
-        useBtn.addEventListener('click', () => {
-            const cadenceEl = document.getElementById('cadence');
-            const powerEl = document.getElementById('riderPower');
-            cadenceEl.value = s.avgCadence;
-            powerEl.value = s.avgRiderPower;
-            saveForm();
-            /* Same path as a manual change: the Tuner recalculates and the
-               Route analysis follows. */
-            scheduleFromTuner();
-            /* The values went into the Tuner: take the user there and show
-               which fields they landed in, or the click looks like nothing
-               happened (the Tuner is another tab). */
-            switchTab('calc');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            [cadenceEl, powerEl].forEach((el) => {
-                const field = el.closest('.field') || el;
-                field.classList.remove('field-flash');
-                void field.offsetWidth;   // restart the animation
-                field.classList.add('field-flash');
-                setTimeout(() => field.classList.remove('field-flash'), 2600);
-            });
-        });
-    }
-
+        'the app does not map them, so it does not write targets by itself. To copy your real cadence and ' +
+        'rider power into the Tuner, pick a ride in the library and use its riding-style button.</p>';
 }
 
 /* ---- Form persistence (Phase 1) ---------------------------------------- */
@@ -2576,6 +2607,58 @@ const FORM_FIELDS = ['bike', 'battery', 'boostDuration', 'riderWeight', 'bikeWei
    and 800 map to the integrated packs, the only 700 Wh pack is the FP700. */
 const LEGACY_BATTERY_BY_WH = { 600: 'FS600', 700: 'FP700', 800: 'FS800' };
 
+const ALL_MODES = ['eco', 'auto', 'trail', 'turbo'];
+let selectedModeKeys = ALL_MODES.slice();
+
+/* The modes the rider actually uses. The cards keep at least one active; the
+   fallback to all is a safety net for an old or broken form. */
+function selectedModes() {
+    return selectedModeKeys.slice();
+}
+
+function setSelectedModes(modes) {
+    const wanted = Array.isArray(modes) ? modes : [];
+    const kept = ALL_MODES.filter((key) => wanted.includes(key));
+    selectedModeKeys = kept.length ? kept : ALL_MODES.slice();
+}
+
+/* Clicking a mode card toggles it: excluded cards stay visible as a grey
+   reference, but the Tuner and the Route use only the active ones. */
+function toggleMode(mode) {
+    const selected = selectedModeKeys.includes(mode);
+    if (selected && selectedModeKeys.length === 1) {
+        showToast('Keep at least one mode selected.');
+        return;
+    }
+    setSelectedModes(selected
+        ? selectedModeKeys.filter((key) => key !== mode)
+        : [...selectedModeKeys, mode]);
+    saveForm();
+    updateSetup();
+    const results = document.getElementById('missionResults');
+    if (results && !results.classList.contains('hidden')) {
+        document.getElementById('missionForm')
+            .dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+}
+
+function initModeCards() {
+    const grid = document.getElementById('resultsGrid');
+    if (!grid) return;
+    grid.addEventListener('click', (event) => {
+        const card = event.target.closest('.mode-card');
+        if (!card || !card.dataset.mode) return;
+        toggleMode(card.dataset.mode);
+    });
+    grid.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const card = event.target.closest('.mode-card');
+        if (!card || !card.dataset.mode) return;
+        event.preventDefault();
+        toggleMode(card.dataset.mode);
+    });
+}
+
 function restoreForm() {
     try {
         const saved = JSON.parse(localStorage.getItem(FORM_KEY) || '{}');
@@ -2584,6 +2667,7 @@ function restoreForm() {
             const el = document.getElementById(id);
             if (el && saved[id] != null && saved[id] !== '') el.value = saved[id];
         });
+        setSelectedModes(Array.isArray(saved.modes) ? saved.modes : ALL_MODES);
     } catch (e) { /* ignore */ }
 }
 
@@ -2601,6 +2685,7 @@ function saveForm() {
         if (typeof getSurfaceMix === 'function' && document.getElementById('mix-tarmac')) {
             data.surfaceMix = getSurfaceMix();
         }
+        data.modes = selectedModes();
         localStorage.setItem(FORM_KEY, JSON.stringify(data));
     } catch (e) { /* ignore */ }
 }
@@ -2612,8 +2697,10 @@ function kvRow(label, value, hint) {
         `<span class="kv-value">${value}${hint || ''}</span></div>`;
 }
 
-function modeCard({ mode, title, badges, rows, footer }) {
-    return `<div class="mode-card" data-mode="${mode}">
+function modeCard({ mode, title, badges, rows, footer, className, warning, selected }) {
+    return `<div class="mode-card${className ? ' ' + className : ''}" data-mode="${mode}"
+        role="button" tabindex="0" aria-pressed="${selected ? 'true' : 'false'}"
+        title="${selected ? 'Click to exclude this mode' : 'Click to include this mode'}">
         <div>
             <div class="mode-head">
                 <span class="mode-title">${title}</span>
@@ -2622,6 +2709,7 @@ function modeCard({ mode, title, badges, rows, footer }) {
             <div class="kv">${(rows || []).join('')}</div>
         </div>
         ${footer ? `<p class="card-footer">${footer}</p>` : ''}
+        ${warning || ''}
     </div>`;
 }
 
@@ -2661,7 +2749,7 @@ function toggleAdvancedSliders() {
             };
         }
 
-function initCharts(rangeData, runtimeData, stock) {
+function initCharts(rangeData, runtimeData, stock, labels, keys) {
             const ctxRange = document.getElementById('rangeChart').getContext('2d');
             const ctxRuntime = document.getElementById('runtimeChart').getContext('2d');
             const theme = chartTheme();
@@ -2669,7 +2757,8 @@ function initCharts(rangeData, runtimeData, stock) {
             /* The DJI stock values ride along in BOTH charts, so the comparison
                exists for distance and for duration alike, instead of living in
                a separate chart that repeated the durations. */
-            const order = ['eco', 'auto', 'trail', 'turbo'];
+            const order = keys && keys.length ? keys : ['eco', 'auto', 'trail', 'turbo'];
+            const chartLabels = labels && labels.length ? labels : ['ECO', 'AUTO', 'TRAIL', 'TURBO'];
             const byKey = {};
             (stock || []).forEach((s) => { byKey[s.key] = s; });
             const hasStock = !!(stock && stock.length);
@@ -2707,7 +2796,7 @@ function initCharts(rangeData, runtimeData, stock) {
     rangeChartInstance = new Chart(ctxRange, {
         type: 'bar',
         data: {
-            labels: ['ECO', 'AUTO', 'TRAIL', 'TURBO'],
+            labels: chartLabels,
             datasets: datasetsFor(rangeData, 'range')
         },
         options: chartOptions
@@ -2716,7 +2805,7 @@ function initCharts(rangeData, runtimeData, stock) {
     runtimeChartInstance = new Chart(ctxRuntime, {
         type: 'bar',
         data: {
-            labels: ['ECO', 'AUTO', 'TRAIL', 'TURBO'],
+            labels: chartLabels,
             datasets: datasetsFor(runtimeData, 'runtime')
         },
         options: chartOptions
@@ -2786,7 +2875,14 @@ function initPresetState() {
     markActivePreset();
 }
 
+/* A slow response from a previous setup must never paint over the current
+   one: after Clear all data or a quick motor change, the old response can
+   arrive later and would show the previous motor until the next click. */
+let setupRequestSeq = 0;
+
 async function updateSetup() {
+    const seq = ++setupRequestSeq;
+    const chosen = selectedModes();
     const selectedBattery = selectedBatteryWh();
     document.getElementById('rangeChartTitle').innerText = 'Range & Duration • ' + selectedBatteryId() + ' ' + selectedBattery + ' Wh';
 
@@ -2802,7 +2898,8 @@ async function updateSetup() {
         ecoWkg: document.getElementById('ecoWkg').value,
         autoWkg: document.getElementById('autoWkg').value,
         trailWkg: document.getElementById('trailWkg').value,
-        turboWkg: document.getElementById('turboWkg').value
+        turboWkg: document.getElementById('turboWkg').value,
+        modes: chosen
     };
     /* The measured consumption sets the overall level of the Tuner's ranges
        the same way it scales a route; the modes then split it by their motor
@@ -2812,6 +2909,7 @@ async function updateSetup() {
 
     try {
         const response = await axios.post('/api/calculate', data);
+        if (seq !== setupRequestSeq) return null;
         const res = response.data;
         saveForm();
         document.getElementById('sysWeight').innerText = 'Total Weight: ' + res.totalWeight + ' kg';
@@ -2829,6 +2927,7 @@ async function updateSetup() {
         const grid = document.getElementById('resultsGrid');
         grid.innerHTML = '';
         modes.forEach(m => {
+            const isSelected = chosen.includes(m.key);
             const isHighDrain = m.val >= 6.0;
             const wkgBadge = isHighDrain
                 ? `<span class="badge badge-danger">${m.data.wkg} W/kg</span>`
@@ -2864,8 +2963,11 @@ async function updateSetup() {
                     kvRow('Continued Assist:', m.data.continuedAssist),
                     accelRow
                 ],
-                footer: m.desc
-            }) + warnBlock;
+                footer: m.desc,
+                className: isSelected ? '' : 'is-excluded',
+                selected: isSelected,
+                warning: warnBlock
+            });
         });
 
         const batteryHint = document.getElementById('batteryHint');
@@ -2876,11 +2978,56 @@ async function updateSetup() {
             ? res.warnings.map(w => callout('warn', w)).join('')
             : '';
 
+        const chosenData = modes.filter((m) => chosen.includes(m.key));
+        const chosenStock = (res.stock || []).filter((s) => chosen.includes(s.key));
         initCharts(
-            [res.eco.range, res.auto.range, res.trail.range, res.turbo.range],
-            [res.eco.runtime, res.auto.runtime, res.trail.runtime, res.turbo.runtime],
-            res.stock || []
+            chosenData.map((m) => m.data.range),
+            chosenData.map((m) => m.data.runtime),
+            chosenStock,
+            chosenData.map((m) => m.name),
+            chosenData.map((m) => m.key)
         );
+
+        const modePlan = document.getElementById('modePlan');
+        if (modePlan) {
+            if (res.rangeBand && chosenData.length) {
+                const band = res.rangeBand;
+                const rangeValue = document.getElementById('modePlanRange');
+                const runtimeValue = document.getElementById('modePlanRuntime');
+                const bandValue = document.getElementById('modePlanBand');
+                const pills = document.getElementById('modePlanModes');
+                if (rangeValue) {
+                    rangeValue.innerText = band.rangeExpected != null ? '~' + band.rangeExpected + ' km' : '—';
+                }
+                if (runtimeValue) {
+                    runtimeValue.innerText = band.runtimeExpected != null ? '~' + band.runtimeExpected + ' h' : '—';
+                }
+                if (bandValue) {
+                    bandValue.innerText = band.rangeMin + '–' + band.rangeMax + ' km · '
+                        + band.runtimeMin + '–' + band.runtimeMax + ' h';
+                }
+                if (pills) {
+                    pills.innerHTML = chosenData.map((m) =>
+                        `<span class="mode-plan-pill" data-mode="${m.key}">${m.name}</span>`).join('');
+                }
+                modePlan.classList.toggle('is-single', chosenData.length === 1);
+                modePlan.classList.remove('hidden');
+            } else {
+                modePlan.classList.add('hidden');
+            }
+        }
+
+        /* The grey bars follow the selected motor: say which reference they
+           are, instead of repeating the M2S numbers on an M1 profile. */
+        const stockHint = document.getElementById('chartStockHint');
+        if (stockHint) {
+            const source = res.bike && res.bike.id === 'M1' ? 'M1 stock reference' : 'DJI app defaults';
+            stockHint.innerText = chosenStock.length
+                ? 'The grey bars are the ' + source + ' (' +
+                    chosenStock.map((s) => s.label + ' ' + s.maxPower + ' W').join(' · ') +
+                    ') on the same rider model.'
+                : '';
+        }
         lastCalcRes = res;
         return res;
     } catch (err) {
@@ -2911,12 +3058,16 @@ let elevationChartInstance = null;
 let analysisSourceLabel = null;
 let routeFileName = null;
 
-function setFileStatus(msg, kind) {
-    const el = document.getElementById('fileStatus');
+function setStatusIn(id, msg, kind) {
+    const el = document.getElementById(id);
+    if (!el) return;
     const colors = { error: 'status-error', ok: 'status-ok', info: 'status-info' };
     el.className = 'file-status ' + (colors[kind] || colors.info);
     el.innerText = msg || '';
 }
+
+function setPlanStatus(msg, kind) { setStatusIn('fileStatus', msg, kind); }
+function setRidesStatus(msg, kind) { setStatusIn('ridesFileStatus', msg, kind); }
 
 function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => (
@@ -2936,21 +3087,17 @@ async function handleRouteFile(file, opts) {
     const restore = !!(opts && opts.restore);
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-        if (!restore) setFileStatus('File is larger than 10 MB.', 'error');
+        if (!restore) setPlanStatus('File is larger than 10 MB.', 'error');
         return;
     }
     routeFileName = file.name;
-    /* The "Rides analyzed" dialog described the previous input: the route
-       file now owns the analysis, so it must not sit on screen. */
-    const summaryDlg = document.getElementById('rideSummaryDialog');
-    if (summaryDlg && summaryDlg.open) summaryDlg.close();
-    if (!restore) setFileStatus('Reading ' + file.name + '…', 'info');
+    if (!restore) setPlanStatus('Reading ' + file.name + '…', 'info');
 
     let text;
     try {
         text = await file.text();
     } catch (e) {
-        setFileStatus('Could not read the file.', 'error');
+        setPlanStatus('Could not read the file.', 'error');
         return;
     }
 
@@ -2963,29 +3110,23 @@ async function handleRouteFile(file, opts) {
                 document.getElementById('geometryPicker').classList.add('hidden');
                 document.getElementById('fileSummary').classList.add('hidden');
                 document.getElementById('elevationPanel').classList.add('hidden');
-                setFileStatus(err.message, 'error');
+                setPlanStatus(err.message, 'error');
                 return;
             }
 
     if (!parsedRoute.geometries.length) {
-        setFileStatus(parsedRoute.warnings.join(' ') || 'No route found in this file.', 'error');
+        setPlanStatus(parsedRoute.warnings.join(' ') || 'No route found in this file.', 'error');
         return;
     }
 
-    /* A planned route and recorded rides are two different things: the tab
-       holds one at a time, so the route file drops the ride library (the
-       calibration - a measurement stored on the device - survives it). */
-    const hadRides = loadedRides.length;
-    if (hadRides) clearRides();
-
-    /* Keep the bytes on this device, so a refresh does not lose the route. */
+    /* Keep the bytes on this device, so a refresh does not lose the route.
+       Recorded rides are a separate library and stay where they are. */
     storeFile('route', file.name, await file.arrayBuffer(), file.type);
     dismissWelcome();
 
     if (!restore) {
-        setFileStatus(parsedRoute.source.toUpperCase() + ' parsed — ' +
-            parsedRoute.geometries.length + ' geometry(ies) found.'
-            + (hadRides ? ' The loaded ride(s) were cleared.' : ''), 'ok');
+        setPlanStatus(parsedRoute.source.toUpperCase() + ' parsed — ' +
+            parsedRoute.geometries.length + ' geometry(ies) found.', 'ok');
     }
     /* Loaded: shorten the page (the header now carries the state). The
        header summary itself is refreshed by applyRouteSelection(), once the
@@ -3349,12 +3490,10 @@ function exportableTrack() {
     };
 }
 
-/* The points the analysis ran on: the loaded route, or the recording picked
-   in step 1 (the same track analyzeSelectedRide measured). */
+/* The points the plan analysis ran on: only the loaded route. A recorded
+   ride has its own map and never feeds the plan's export. */
 function analysedTrackPoints() {
-    if (routePoints.length > 1) return routePoints;
-    const ride = loadedRides[selectedRideIndex];
-    return ride ? rideTrackPoints(ride) : [];
+    return routePoints.length > 1 ? routePoints : [];
 }
 
 /* Where to change mode along the analysed track, and the battery to expect
@@ -3740,37 +3879,14 @@ function renderElevationChart(chosen) {
     wireElevationCursor(elevationChartInstance);
 }
 
-/* One drop zone for both kinds of input: a planned route (.gpx/.kml) and
-   recorded rides (.proto). The extension decides the pipeline; dropped
-   files of both kinds in the same batch are all handled. */
-(function initRouteInput() {
-    const drop = document.getElementById('routeDropZone');
-    const input = document.getElementById('routeFileInput');
-    if (!drop || !input) return;
+/* Two separate inputs: Plan takes planned routes (.gpx/.kml), Rides takes
+   recordings (.proto). A file of the other kind is not an error: the app
+   switches to the view that owns it and loads it there. */
+function isProtoFile(file) {
+    return /\.proto$/i.test(file.name);
+}
 
-    const isProto = (f) => /\.proto$/i.test(f.name);
-
-    const handleFiles = async (list) => {
-        const files = Array.from(list || []);
-        if (!files.length) return;
-        const protos = files.filter(isProto);
-        const route = files.find((f) => !isProto(f));
-        if (!protos.length && !route) {
-            setFileStatus('Unsupported file: use .gpx, .kml or .proto.', 'error');
-            return;
-        }
-        /* A route file and recordings are two different things: the tab
-           holds one at a time, so a mixed drop keeps only the route file
-           (recordings are reloaded on their own to switch back). */
-        if (protos.length && route) {
-            await handleRouteFile(route);
-            setFileStatus('Loaded ' + route.name + '. A route file and recordings cannot be loaded together: reload the .proto file(s) on their own to analyze a ride instead.', 'info');
-            return;
-        }
-        if (route) await handleRouteFile(route);
-        else await handleProtoFiles(protos);
-    };
-
+function wireDropZone(drop, input, handleFiles) {
     drop.addEventListener('click', () => input.click());
     input.addEventListener('change', () => {
         handleFiles(input.files);
@@ -3792,10 +3908,67 @@ function renderElevationChart(chosen) {
     drop.addEventListener('drop', (e) => {
         if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
     });
-})();
+}
+
+function initPlanInput() {
+    const drop = document.getElementById('planDropZone');
+    const input = document.getElementById('planFileInput');
+    if (!drop || !input) return;
+
+    const handleFiles = async (list) => {
+        const files = Array.from(list || []);
+        if (!files.length) return;
+        const protos = files.filter(isProtoFile);
+        const route = files.find((f) => !isProtoFile(f));
+        if (!protos.length && !route) {
+            setPlanStatus('Unsupported file: use a .gpx or .kml route.', 'error');
+            return;
+        }
+        if (route) await handleRouteFile(route);
+        if (protos.length) {
+            switchRouteView('rides');
+            await handleProtoFiles(protos);
+            showToast(protos.length === 1 ? 'Ride loaded in Rides.' : protos.length + ' rides loaded in Rides.');
+        } else {
+            switchRouteView('plan');
+        }
+    };
+
+    wireDropZone(drop, input, handleFiles);
+}
+
+function initRidesInput() {
+    const drop = document.getElementById('ridesDropZone');
+    const input = document.getElementById('ridesFileInput');
+    if (!drop || !input) return;
+
+    const handleFiles = async (list) => {
+        const files = Array.from(list || []);
+        if (!files.length) return;
+        const protos = files.filter(isProtoFile);
+        const routes = files.filter((f) => !isProtoFile(f));
+        if (routes.length) {
+            switchRouteView('plan');
+            await handleRouteFile(routes[0]);
+            showToast('Route loaded in Plan.');
+        }
+        if (protos.length) {
+            switchRouteView('rides');
+            await handleProtoFiles(protos);
+            showToast(protos.length === 1 ? 'Ride loaded in Rides.' : protos.length + ' rides loaded in Rides.');
+        }
+    };
+
+    wireDropZone(drop, input, handleFiles);
+}
+
+/* Same rule for the route analysis: a slow mission or route-modes response
+   from before a reset must not bring the old motor and its estimates back. */
+let missionRequestSeq = 0;
 
 document.getElementById('missionForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const seq = ++missionRequestSeq;
 
     lastMissionEnergy = null;
     lastRouteModes = null;
@@ -3815,56 +3988,30 @@ document.getElementById('missionForm').addEventListener('submit', async (e) => {
         surface: document.getElementById('surface').value,
         surfaceMix: getSurfaceMix(),
         reservePercent: document.getElementById('reservePercent').value,
+        modes: selectedModes(),
         gradeDistribution: (routeGrades && routeGrades.ok) ? routeGrades.distribution : null,
         climbSummary: (routeGrades && routeGrades.ok) ? routeGrades.climbSummary : null,
         elevationQuality: (routeStats && routeStats.ok) ? routeStats.quality : null
     };
 
-    /* Which consumption the estimate is scaled by - and every estimate says
-       which, because they legitimately differ:
-       - a recording is scaled by ITS OWN measurement (the file's numbers);
-       - a planned route has none, so the calibration (what all the rides
-         loaded so far averaged) scales it. */
+    /* The plan is always the model. Its only personal input is the
+       calibration measured on the rides; a single recording's own energy is
+       a measurement and lives in Rides, never in the plan's headline. */
     lastFactorSource = null;
-    if (selectedRideMetrics && selectedRideMetrics.whPerKm > 0 && selectedRideMetrics.km > 1) {
-        data.realWhPerKm = selectedRideMetrics.whPerKm;
-        data.realKm = Math.round(selectedRideMetrics.km * 10) / 10;
-        data.realHm = Math.round(selectedRideMetrics.hm);
-        data.realEfficiency = selectedRideMetrics.efficiency.efficiency;
-        /* The recording IS the route: same surface, same grades. */
-        data.realSurface = data.surface;
-        data.realSurfaceMix = data.surfaceMix;
-        data.realSteepShare = data.climbSummary ? data.climbSummary.steepShare : 0;
-        lastFactorSource = 'ride';
-    } else {
-        const calibration = calibrationPayload();
-        if (calibration) {
-            Object.assign(data, calibration);
-            lastFactorSource = 'calibration';
-        }
+    const calibration = calibrationPayload();
+    if (calibration) {
+        Object.assign(data, calibration);
+        lastFactorSource = 'calibration';
     }
 
     try {
         const response = await axios.post('/api/calculate-mission', data);
+        if (seq !== missionRequestSeq) return;
         const res = response.data;
 
         /* Results exist now: show them and hide the empty state. */
         document.getElementById('missionResults').classList.remove('hidden');
         document.getElementById('missionEmpty').classList.add('hidden');
-
-        /* When a recording is analysed, show its own measured consumption next
-           to the calibration average: the two numbers differ on purpose. */
-        const selRow = document.getElementById('calibrationSelectedRow');
-        const selVal = document.getElementById('calibrationSelectedRide');
-        if (selRow && selVal) {
-            if (selectedRideMetrics) {
-                selRow.classList.remove('hidden');
-                selVal.innerText = selectedRideMetrics.whPerKm + ' Wh/km · ' + selectedRideMetrics.km + ' km';
-            } else {
-                selRow.classList.add('hidden');
-                selVal.innerText = '—';
-            }
-        }
 
         /* The map needs a visible container to size itself: on the first
            analysis it is built here, after the results are shown. */
@@ -3892,14 +4039,17 @@ document.getElementById('missionForm').addEventListener('submit', async (e) => {
         // Phase 3: propose custom modes tailored to this route.
         try {
             const modesResponse = await axios.post('/api/route-modes', data);
+            if (seq !== missionRequestSeq) return;
             lastRouteModes = modesResponse.data;
             renderRouteModes(modesResponse.data);
         } catch (e) {
-            document.getElementById('routeModes').classList.add('hidden');
+            if (seq === missionRequestSeq) {
+                document.getElementById('routeModes').classList.add('hidden');
+            }
         }
         renderModeWaypoints();
     } catch(err) {
-        alert('Mission analysis failed.');
+        if (seq === missionRequestSeq) alert('Mission analysis failed.');
     }
 });
 
@@ -3911,24 +4061,28 @@ window.addEventListener('DOMContentLoaded', () => {
     initKbDialog();
     initResetDefaults();
     initChartModal();
-    initRideSummaryDialog();
     initAppReset();
     initInstallButton();
+    initRouteViewSwitch();
+    initPlanInput();
+    initRidesInput();
     initRouteSections();
-    initTunerCalibrationCta();
+    initTunerCalibrationCard();
     initDataTransfer();
     initPresetState();
     initTunerLiveInputs();
+    initModeCards();
     initWelcomeCard();
     initSidebarLinks();
     /* Bring back what was loaded last time (IndexedDB), quietly: same load
        path, no notice, no "rides analyzed" dialog. */
     restoreStoredFiles().then(() => {
         updateRouteLoadState();
+        updateRidesLoadState();
         /* Arriving from a shared file (Web Share Target): the service worker
            already stored it; the restore above imported it. Say so once. */
         if (new URLSearchParams(location.search).has('shared')) {
-            setFileStatus('Imported the shared file.', 'ok');
+            showToast('Imported the shared file.');
             history.replaceState(null, '', location.pathname);
         }
     });
@@ -3965,110 +4119,166 @@ function measureRide(ride) {
     }
 }
 
-function analyzeSelectedRide(index) {
-    if (!loadedRides.length) return;
-    const i = (typeof index === 'number' && loadedRides[index]) ? index : Math.min(selectedRideIndex, loadedRides.length - 1);
-    const ride = loadedRides[i];
-    if (!ride) return;
-    selectedRideIndex = i;
+/* The common settings every analysis posts: the bike, the pack and the
+   rider. The plan form and a recorded ride share them. */
+function tunerMissionBase() {
+    return {
+        bike: document.getElementById('bike').value,
+        battery: selectedBatteryId(),
+        batteryWh: selectedBatteryWh(),
+        boostDuration: document.getElementById('boostDuration').value,
+        riderWeight: document.getElementById('riderWeight').value,
+        bikeWeight: document.getElementById('bikeWeight').value,
+        cadence: document.getElementById('cadence').value,
+        riderPower: document.getElementById('riderPower').value
+    };
+}
 
-    /* A recording brings its own map (with the channel selector): the planned-
-       route map would only duplicate it. */
-    routePoints = [];
-    destroyRouteMap();
+let rideDetailSeq = 0;
+
+/* A recorded ride has its own detail: measured energy against what the model
+   would have predicted on the same ground, its map and its graphs. It never
+   writes into the plan form and never replaces the plan's results. */
+async function renderRideDetail(index) {
+    const seq = ++rideDetailSeq;
+    const ride = loadedRides[index];
+    if (!ride) return;
+
+    const measured = measureRide(ride);
+    selectedRideMetrics = measured;
 
     const points = rideTrackPoints(ride);
-
+    let grades = null;
     if (points.length > 1 && typeof AvinoxRoute !== 'undefined') {
-        routeStats = AvinoxRoute.computeStats(points);
-        routeGrades = AvinoxRoute.computeGradeStats(points);
-        analysisSourceLabel = ride.label || 'recorded ride';
-        /* Distance: the bike's odometer is what was actually ridden (and it is
-           the denominator of the measured Wh/km, and what the DJI app shows);
-           the GPS sum under-reads it by a few percent. GPS stays in charge of
-           grades, elevation and the profile. */
-        const odoKm = (ride.samples.at(-1) || {}).distanceKm || 0;
-        if (odoKm > 0.1 && routeStats.ok) {
-            routeStats.gpsDistanceKm = routeStats.distanceKm;
-            routeStats.distanceKm = odoKm;
+        grades = AvinoxRoute.computeGradeStats(points);
+    }
+    let own = null;
+    try {
+        own = analyzeRideForCalibration({ metadata: ride.metadata, samples: ride.samples });
+    } catch (e) { /* too few samples: the map still has a story */ }
+
+    const odoKm = (ride.samples.at(-1) || {}).distanceKm || 0;
+    const km = odoKm > 0.1 ? odoKm : (measured ? measured.km : 0);
+    const data = Object.assign(tunerMissionBase(), {
+        targetKm: Math.round(km * 10) / 10,
+        targetH_m: Math.round(ride.metadata.ascent || 0),
+        surface: selectedSurface(),
+        surfaceMix: getSurfaceMix(),
+        reservePercent: document.getElementById('reservePercent').value,
+        modes: selectedModes(),
+        gradeDistribution: (grades && grades.ok) ? grades.distribution : null,
+        climbSummary: (grades && grades.ok) ? grades.climbSummary : null,
+        elevationQuality: null
+    });
+    /* The projection is the model with the current calibration, never the
+       ride's own measurement: the comparison has to stay honest. */
+    const calibration = calibrationPayload();
+    if (calibration) Object.assign(data, calibration);
+
+    let projection = null;
+    try {
+        const response = await axios.post('/api/calculate-mission', data);
+        if (seq !== rideDetailSeq) return;
+        projection = response.data;
+    } catch (e) {
+        if (seq !== rideDetailSeq) return;
+    }
+    renderRideSummary(ride, measured, own, projection);
+}
+
+/* Measured vs model, battery left and the assist values the ride actually
+   used. The calibration report keeps the per-level table; this is the short
+   version a rider reads first. */
+function renderRideSummary(ride, measured, own, projection) {
+    const box = document.getElementById('rideSummary');
+    if (!box) return;
+
+    const selRow = document.getElementById('calibrationSelectedRow');
+    const selVal = document.getElementById('calibrationSelectedRide');
+    if (selRow && selVal) {
+        if (measured) {
+            selRow.classList.remove('hidden');
+            selVal.innerText = measured.whPerKm + ' Wh/km · ' + measured.km + ' km';
+        } else {
+            selRow.classList.add('hidden');
+            selVal.innerText = '—';
         }
-        /* Same for the gain: the ride's own ascent is what its measured
-           consumption was spent on, so a replay compares the recording with
-           itself instead of with a GPS re-derivation of it. */
-        const ascent = ride.metadata.ascent || 0;
-        if (ascent > 0 && routeStats.ok && routeStats.elevationStatus === 'available') {
-            routeStats.gpsElevationGainM = routeStats.elevationGainM;
-            routeStats.elevationGainM = ascent;
-        }
-        /* This ride's own measured consumption: the analysis of a recording
-           uses the recording's own numbers, not the average over the library
-           (that average is what the Tuner projects from). */
-        selectedRideMetrics = measureRide(ride);
-        renderFileSummary();
-        /* No elevation profile for a recording: the graph stack already has
-           "Elevation & Gradient" with the same data, and showing the same
-           chart twice only makes the page longer. */
-        hideElevationProfile();
-        renderRouteAnalysis();
-    } else {
-        const realKm = (ride.samples.at(-1) || {}).distanceKm || 0;
-        const realHm = ride.metadata.ascent || 0;
-        if (realKm > 0.1) document.getElementById('targetKm').value = (Math.round(realKm * 10) / 10).toFixed(1);
-        if (realHm > 0) document.getElementById('targetH_m').value = Math.round(realHm);
-        analysisSourceLabel = ride.label || 'recorded ride';
-        selectedRideMetrics = measureRide(ride);
     }
 
-    document.getElementById('missionForm').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-}
+    const modelWh = projection && projection.energy ? Math.round(projection.energy.estimated) : null;
+    const measuredWh = measured ? Math.round(measured.wh) : null;
+    const packWh = measured ? Math.round(measured.packWh) : null;
+    const batteryWh = selectedBatteryWh();
+    const leftWh = packWh != null ? Math.max(0, Math.round(batteryWh - packWh)) : null;
+    const diff = (measuredWh != null && modelWh != null) ? measuredWh - modelWh : null;
+    const diffText = diff == null ? '' : (diff > 0 ? '+' : '') + diff + ' Wh'
+        + (modelWh ? ' (' + (diff > 0 ? '+' : '') + (Math.round(diff / modelWh * 1000) / 10) + '%)' : '');
 
-/* Popup shown right after rides are parsed: explains what changed, shows
-   the before/after of the estimates and offers the riding-style action. */
-function showRideSummary(before, after, analysis) {
-    const dlg = document.getElementById('rideSummaryDialog');
-    const body = document.getElementById('rideSummaryBody');
-    if (!dlg || !body || !after) return;
-    const s = analysis.summary;
-    const modes = [['eco', 'ECO'], ['auto', 'AUTO'], ['trail', 'TRAIL'], ['turbo', 'TURBO']];
-    const rows = before ? modes.map(([k, label]) =>
-        '<tr><td>' + label + '</td><td>' + before[k].range + ' km</td>' +
-        '<td><strong>' + after[k].range + ' km</strong></td></tr>').join('') : '';
+    const items = [];
+    if (measuredWh != null) {
+        items.push('<div class="ride-summary-item">'
+            + '<span class="ride-summary-label">Measured motor</span>'
+            + '<strong>' + measuredWh + ' Wh</strong>'
+            + '<span class="ride-summary-note">' + packWh + ' Wh from the battery · '
+            + Math.round(measured.efficiency.efficiency * 100) + '% efficiency</span></div>');
+    }
+    if (modelWh != null) {
+        items.push('<div class="ride-summary-item">'
+            + '<span class="ride-summary-label">Model projection</span>'
+            + '<strong>' + modelWh + ' Wh</strong>'
+            + '<span class="ride-summary-note">' + (diffText ? diffText + ' vs measured' : 'same ground, current calibration') + '</span></div>');
+    }
+    if (leftWh != null) {
+        items.push('<div class="ride-summary-item">'
+            + '<span class="ride-summary-label">Battery after the ride</span>'
+            + '<strong>' + leftWh + ' Wh left</strong>'
+            + '<span class="ride-summary-note">' + packWh + ' Wh used of ' + batteryWh + ' Wh</span></div>');
+    }
 
-    body.innerHTML =
-        '<p class="ride-summary-lead">Your rides are now the basis for the range and runtime estimates.</p>' +
-        '<div class="kv"><div class="kv-row"><span class="kv-label">Measured consumption</span>' +
-        '<span class="kv-value">' + (s.whPerKm ?? '?') + ' Wh/km</span></div>' +
-        '<div class="kv-row"><span class="kv-label">Distance analyzed</span>' +
-        '<span class="kv-value">' + s.distanceKm + ' km · ' + loadedRides.length + ' ride(s)</span></div>' +
-        '<div class="kv-row"><span class="kv-label">Your riding style</span>' +
-        '<span class="kv-value">' + (s.avgCadence ?? '?') + ' RPM · ' + (s.avgRiderPower ?? '?') + ' W</span></div></div>' +
-        (rows ? '<table class="kb-table ride-summary-table"><thead><tr><th>Mode</th><th>Standard</th><th>Your rides</th></tr></thead><tbody>' + rows + '</tbody></table>' : '') +
-        '<p class="hint">"Use my riding style" also copies your real cadence and power into the Tuner, so the suggested levels match how you actually ride.</p>';
+    let modes = '';
+    if (own && own.levels && own.levels.length) {
+        const order = ['ECO', 'AUTO', 'TRAIL', 'TURBO', 'BOOST', 'custom'];
+        const byName = {};
+        let total = 0;
+        own.levels.forEach((b) => {
+            const name = AvinoxRideEnergy.assistName(b.level) || ('assist ' + b.level);
+            byName[name] = (byName[name] || 0) + b.km;
+            total += b.km;
+        });
+        if (total > 0.1) {
+            modes = '<div class="ride-summary-modes"><span class="ride-summary-label">Actual modes</span>'
+                + order.filter((name) => Math.round(byName[name] / total * 100) > 0).map((name) => {
+                    const pct = Math.round(byName[name] / total * 100);
+                    const key = name.toLowerCase() === 'boost' ? 'custom' : name.toLowerCase();
+                    return '<span class="ride-mode-chip" data-mode="' + key + '"><strong>' + pct + '%</strong> ' + name + '</span>';
+                }).join('') + '</div>';
+        }
+    }
 
-    if (typeof dlg.showModal === 'function') dlg.showModal();
-}
+    if (!items.length && !modes) {
+        box.classList.add('hidden');
+        return;
+    }
+    const styleAction = (own && own.summary && own.summary.avgCadence && own.summary.avgRiderPower)
+        ? '<div class="ride-summary-actions"><button type="button" class="btn btn-ghost btn-sm" id="rideUseStyle">Use this riding style in Tuner</button></div>'
+        : '';
+    box.innerHTML = '<div class="ride-summary-grid">' + items.join('') + '</div>' + modes + styleAction;
+    box.classList.remove('hidden');
 
-function initRideSummaryDialog() {
-    const dlg = document.getElementById('rideSummaryDialog');
-    if (!dlg) return;
-    const close = () => dlg.close();
-    document.getElementById('rideSummaryClose').addEventListener('click', close);
-    document.getElementById('rideSummaryView').addEventListener('click', () => {
-        close();
-        document.getElementById('rideInsights').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    document.getElementById('rideSummaryApply').addEventListener('click', () => {
-        const s = lastRideAnalysis && lastRideAnalysis.summary;
-        if (s && s.avgCadence && s.avgRiderPower) {
+    const useBtn = document.getElementById('rideUseStyle');
+    if (useBtn) {
+        useBtn.addEventListener('click', () => {
+            const s = own.summary;
             document.getElementById('cadence').value = s.avgCadence;
             document.getElementById('riderPower').value = s.avgRiderPower;
             saveForm();
-            updateSetup();
-        }
-        close();
-        switchTab('calc');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+            /* Same path as a manual change: refresh the Tuner and, when a
+               plan is on screen, its analysis too. */
+            scheduleFromTuner();
+            switchTab('calc');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
 }
 
 /* PWA install button: mobile only. Chrome/Android fires
@@ -4131,6 +4341,7 @@ function applyFormDefaults() {
         const el = document.getElementById(id);
         if (el) el.value = value;
     });
+    setSelectedModes(ALL_MODES);
     markActivePreset();   // the defaults are the Balanced profile
 }
 
@@ -4168,14 +4379,21 @@ function clearRides() {
     lastRideAnalysis = null;
     const graphs = document.getElementById('rideGraphs');
     if (graphs) graphs.innerHTML = '';
-    const picker = document.getElementById('rideSelector');
-    if (picker) picker.innerHTML = '';
+    const library = document.getElementById('rideLibrary');
+    if (library) library.innerHTML = '';
     const mapLegend = document.getElementById('mapLegend');
     if (mapLegend) mapLegend.innerHTML = '';
-    const ridePicker = document.getElementById('ridePickerRow');
-    if (ridePicker) ridePicker.classList.add('hidden');
     const calReport = document.getElementById('calibrationReport');
     if (calReport) calReport.innerHTML = '';
+    const selRow = document.getElementById('calibrationSelectedRow');
+    if (selRow) selRow.classList.add('hidden');
+    const selVal = document.getElementById('calibrationSelectedRide');
+    if (selVal) selVal.innerText = '—';
+    const rideSummary = document.getElementById('rideSummary');
+    if (rideSummary) {
+        rideSummary.innerHTML = '';
+        rideSummary.classList.add('hidden');
+    }
     const rideMapBox = document.getElementById('rideMap');
     if (rideMapBox) rideMapBox.innerHTML = '';
     /* The stored copies go with them: the library is what the calibration was
@@ -4195,7 +4413,6 @@ function clearRouteFile() {
     selectedGeometries = [];
     routeFileName = null;
     routePoints = [];
-    selectedRideMetrics = null;
     destroyRouteMap();
     purgeStored(['route']);
     const summary = document.getElementById('fileSummary');
@@ -4209,6 +4426,10 @@ function clearRouteFile() {
    settings. Reachable from the header ("Clear all data"). */
 function resetApp() {
     if (!window.confirm('Clear all data? This removes the loaded routes and rides, the calibration, the route analysis and any saved settings.')) return;
+
+    /* Invalidate anything still in flight: its response must not repaint the
+       old motor or the old route after the wipe. */
+    missionRequestSeq += 1;
 
     try {
         ['avinox-form', 'avinox-calibration', 'avinox-calibration-notes', 'avinox-graph-order', 'avinox-pinned-graphs']
@@ -4240,10 +4461,14 @@ function resetApp() {
         const el = document.getElementById(id);
         if (el) el.innerHTML = '';
     });
-    const routeFile = document.getElementById('routeFileInput');
+    const routeFile = document.getElementById('planFileInput');
     if (routeFile) routeFile.value = '';
+    const ridesFile = document.getElementById('ridesFileInput');
+    if (ridesFile) ridesFile.value = '';
     const fileStatus = document.getElementById('fileStatus');
     if (fileStatus) { fileStatus.className = 'file-status'; fileStatus.innerText = ''; }
+    const ridesStatus = document.getElementById('ridesFileStatus');
+    if (ridesStatus) { ridesStatus.className = 'file-status'; ridesStatus.innerText = ''; }
     const targetKm = document.getElementById('targetKm');
     if (targetKm) targetKm.value = '70';
     const targetH = document.getElementById('targetH_m');
@@ -4259,9 +4484,10 @@ function resetApp() {
     renderCalibrationState();
     renderRideInsights();
     resetRouteSections();
+    switchRouteView('plan');
 }
 
-/* Full reset: one global action, in the header (the Route tab and the
+/* Full reset: one global action, in the header (the Routes & Calibration tab and the
    Knowledge Base no longer carry their own copy). */
 function initAppReset() {
     const btn = document.getElementById('resetAppBtn');
@@ -4347,7 +4573,9 @@ function initKbDialog() {
 let routeSectionsAuto = true;   // per session; "Show all" turns it off
 
 const ROUTE_SECTIONS = {
-    load: { card: 'routeLoadCard', toggle: 'routeLoadToggle', body: 'routeLoadBody' },
+    load: { card: 'planLoadCard', toggle: 'planLoadToggle', body: 'planLoadBody' },
+    ridesLoad: { card: 'ridesLoadCard', toggle: 'ridesLoadToggle', body: 'ridesLoadBody' },
+    ridesLibrary: { card: 'ridesLibrary', toggle: 'ridesLibraryToggle', body: 'ridesLibraryBody' },
     rideData: { card: 'rideInsights', toggle: 'rideDataToggle', body: 'rideDataBody' },
     calibration: { card: 'ridesCalibration', toggle: 'calibrationToggle', body: 'calibrationBody' },
     /* The analysis blocks follow the same rule: the verdict and the energy
@@ -4362,6 +4590,36 @@ const ROUTE_SECTIONS = {
 /* Mirrors the order they appear in on the page: analysis, the modes it
    proposes, then the map and the profile. */
 const ANALYSIS_SECTIONS = ['routeAnalysis', 'routeModes', 'routeMap', 'elevation'];
+
+/* The expand/collapse-all button works on the view that is visible: the plan
+   loader and its analysis on one side, the rides cards on the other. */
+const PLAN_COLLAPSE_SECTIONS = ['load', ...ANALYSIS_SECTIONS];
+const RIDES_COLLAPSE_SECTIONS = ['ridesLoad', 'ridesLibrary', 'rideData', 'calibration'];
+
+function routeViewSectionKeys() {
+    return routeView === 'rides' ? RIDES_COLLAPSE_SECTIONS : PLAN_COLLAPSE_SECTIONS;
+}
+
+function routeViewAllOpen() {
+    return routeViewSectionKeys().every((key) => routeSectionOpen(key));
+}
+
+function updateExpandAllButton() {
+    const btn = document.getElementById('routeExpandAll');
+    if (!btn) return;
+    const allOpen = routeViewAllOpen();
+    btn.innerText = allOpen ? 'Collapse all' : 'Expand all';
+    btn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
+}
+
+function toggleAllRouteSections() {
+    const keys = routeViewSectionKeys();
+    const open = !keys.every((key) => routeSectionOpen(key));
+    keys.forEach((key) => setRouteSection(key, open));
+    if (routeView === 'rides') setGraphsOpen(open);
+    if (open) routeSectionsAuto = false;
+    updateExpandAllButton();
+}
 
 function routeSectionOpen(key) {
     const def = ROUTE_SECTIONS[key];
@@ -4408,6 +4666,7 @@ function setRouteSection(key, open) {
     const head = toggle.closest('.step-head');
     if (head) head.classList.toggle('is-collapsed', !open);
     if (open) requestAnimationFrame(refreshSizedWidgets);
+    updateExpandAllButton();
 }
 
 function setGraphsOpen(open) {
@@ -4419,6 +4678,7 @@ function setGraphsOpen(open) {
     const chev = btn.querySelector('.graph-toggle-chevron');
     if (chev) chev.style.transform = open ? 'rotate(90deg)' : '';
     if (open) requestAnimationFrame(refreshSizedWidgets);
+    updateExpandAllButton();
 }
 
 function showRouteNotice(text) {
@@ -4439,23 +4699,19 @@ function hideRouteNotice() {
     if (routeNoticeTimer) { clearTimeout(routeNoticeTimer); routeNoticeTimer = null; }
 }
 
-/* After something is loaded, shorten the page - and say so, with a way back
-   to the full view (which also stops the automatic collapsing for the rest
-   of the session: the user asked for it once). `quiet` is for a restore on
-   page load: same layout, no announcement. */
+/* After a route is loaded, shorten the plan page - and say so, with a way
+   back to the full view (which also stops the automatic collapsing for the
+   rest of the session: the user asked for it once). `quiet` is for a restore
+   on page load: same layout, no announcement. */
 function collapseAfterLoad(kind, opts) {
-    if (!routeSectionsAuto) return;
+    if (!routeSectionsAuto || kind !== 'route') return;
     const quiet = !!(opts && opts.quiet);
     setRouteSection('load', false);
-    setRouteSection('calibration', false);
-    if (kind === 'ride') setGraphsOpen(false);
-    /* A new input means new figures: the details of the previous one must not
+    /* A new route means new figures: the details of the previous one must not
        stay expanded under the new result. */
     ANALYSIS_SECTIONS.forEach((key) => setRouteSection(key, false));
     if (quiet) return;
-    showRouteNotice(kind === 'ride'
-        ? 'Rides loaded: the loader and the calibration are collapsed, and the graphs are one click away.'
-        : 'Route loaded: the loader is collapsed to keep the page short. Open it again to change the file.');
+    showRouteNotice('Route loaded: the loader is collapsed to keep the page short. Open it again to change the file.');
 }
 
 /* Header summary of card 1: what is loaded and with which parameters. The
@@ -4467,9 +4723,8 @@ function updateRouteLoadState() {
     const km = (document.getElementById('targetKm') || {}).value || '';
     const hm = (document.getElementById('targetH_m') || {}).value;
     const surfaceTxt = surfaceMixHeadline();
-    const ride = loadedRides[selectedRideIndex];
 
-    let what = analysisSourceLabel || (ride ? ride.label : null) || 'Nothing loaded yet';
+    let what = analysisSourceLabel || 'Nothing loaded yet';
     const params = [
         km ? km + ' km' : '',
         (hm === '' || hm == null) ? '' : '+' + hm + ' m',
@@ -4479,10 +4734,27 @@ function updateRouteLoadState() {
     el.innerText = params ? what + ' — ' + params : what;
 
     const changeBtn = document.getElementById('changeFileBtn');
-    if (changeBtn) changeBtn.classList.toggle('hidden', !(analysisSourceLabel || loadedRides.length));
+    if (changeBtn) changeBtn.classList.toggle('hidden', !analysisSourceLabel);
     const exportBtn = document.getElementById('exportGpxBtn');
     if (exportBtn) exportBtn.classList.toggle('hidden', !hasExportableTrack());
     surfaceOsmButtonState();
+}
+
+/* Header of the rides loader: how many recordings are on the device. */
+function updateRidesLoadState() {
+    const el = document.getElementById('ridesLoadState');
+    if (el) {
+        if (!loadedRides.length) {
+            el.innerText = 'No rides loaded';
+        } else {
+            const km = loadedRides.reduce((sum, r) =>
+                sum + (((r.samples.at(-1) || {}).distanceKm) || 0), 0);
+            el.innerText = loadedRides.length + (loadedRides.length === 1 ? ' ride' : ' rides')
+                + (km ? ' · ' + Math.round(km) + ' km' : '');
+        }
+    }
+    const clear = document.getElementById('clearRidesBtn');
+    if (clear) clear.classList.toggle('hidden', !loadedRides.length);
 }
 
 function initRouteSections() {
@@ -4497,23 +4769,27 @@ function initRouteSections() {
     const graphsToggle = document.getElementById('graphsToggle');
     if (graphsToggle) graphsToggle.addEventListener('click', () => setGraphsOpen(!graphsOpen()));
 
-    const showAll = document.getElementById('routeNoticeShowAll');
-    if (showAll) {
-        showAll.addEventListener('click', () => {
-            routeSectionsAuto = false;
-            Object.keys(ROUTE_SECTIONS).forEach((key) => setRouteSection(key, true));
-            setGraphsOpen(true);
-            hideRouteNotice();
-        });
-    }
+    const expandAll = document.getElementById('routeExpandAll');
+    if (expandAll) expandAll.addEventListener('click', toggleAllRouteSections);
+
     const noticeClose = document.getElementById('routeNoticeClose');
     if (noticeClose) noticeClose.addEventListener('click', hideRouteNotice);
 
     const changeBtn = document.getElementById('changeFileBtn');
     if (changeBtn) {
         changeBtn.addEventListener('click', () => {
-            const input = document.getElementById('routeFileInput');
+            const input = document.getElementById('planFileInput');
             if (input) input.click();
+        });
+    }
+
+    const clearRidesBtn = document.getElementById('clearRidesBtn');
+    if (clearRidesBtn) {
+        clearRidesBtn.addEventListener('click', () => {
+            if (!loadedRides.length) return;
+            if (!window.confirm('Remove the loaded rides? The saved calibration stays.')) return;
+            clearRides();
+            setRidesStatus('Rides removed. The calibration is still applied.', 'info');
         });
     }
 
@@ -4523,25 +4799,24 @@ function initRouteSections() {
         if (el) { el.addEventListener('input', updateRouteLoadState); el.addEventListener('change', updateRouteLoadState); }
     });
     updateRouteLoadState();
+    updateRidesLoadState();
+    /* The calibration header already says the factor; the table and the
+       buttons stay one click away, so the first ride is not pushed down. */
+    setRouteSection('calibration', false);
+    updateExpandAllButton();
 }
 
-/* "Not calibrated" is the moment to suggest the way out of generic numbers:
-   the Tuner sends the user to the Route loader and highlights it. */
-function initTunerCalibrationCta() {
-    const btn = document.getElementById('goToLoaderBtn');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-        switchTab('route');
-        /* Deliberate navigation: do not re-collapse the loader under them. */
-        routeSectionsAuto = false;
-        setRouteSection('load', true);
-        const dz = document.getElementById('routeDropZone');
-        if (dz) {
-            dz.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            dz.classList.add('is-prompted');
-            setTimeout(() => dz.classList.remove('is-prompted'), 3500);
-        }
-        setFileStatus('Drop your .proto ride recordings here to calibrate.', 'info');
+/* The Tuner's calibration card is a door to the calibration card in Rides:
+   the whole card opens it, not just the link. */
+function initTunerCalibrationCard() {
+    const card = document.getElementById('tunerCalibrationCard');
+    if (!card) return;
+    const open = () => openRidesCard('ridesCalibration', true);
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open();
     });
 }
 
@@ -4549,6 +4824,9 @@ function resetRouteSections() {
     routeSectionsAuto = true;
     hideRouteNotice();
     setRouteSection('load', true);
+    setRouteSection('ridesLoad', true);
+    setRouteSection('ridesLibrary', true);
+    setRouteSection('calibration', true);
     setGraphsOpen(false);
     ANALYSIS_SECTIONS.forEach((key) => setRouteSection(key, false));
 }
@@ -4558,47 +4836,27 @@ function resetRouteSections() {
    with one chip per mode (the pie said the same thing with less clarity). */
 const MODE_KEYS = ['eco', 'auto', 'trail', 'turbo'];
 
-/* A recording carries its own measurement: that is the headline, and the
-   model projection becomes the comparison. A planned route has no
-   measurement, so there the projection IS the number. */
-function measuredRideEnergy() {
-    return (lastFactorSource === 'ride' && selectedRideMetrics
-        && Number.isFinite(selectedRideMetrics.wh)) ? selectedRideMetrics : null;
-}
-
-/* One number drives the headline, the verdict, the cushion and the battery
-   along the track: for a recording the battery energy it actually used,
-   otherwise the estimate. */
+/* The plan's energy card is always the model. A recorded ride's measured
+   energy is a different number, and it lives in the Rides detail. */
 function energyHeadlineWh(res) {
-    const measured = measuredRideEnergy();
-    return measured ? Math.round(measured.packWh) : res.energy.estimated;
+    return res.energy.estimated;
 }
 
 function renderEnergyCard(res, selectedBattery) {
     const en = res.energy;
     const set = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
-    const measured = measuredRideEnergy();
     const used = energyHeadlineWh(res);
-    const feasible = measured ? used <= res.usableWh : res.feasible;
+    const feasible = res.feasible;
     const verdict = document.getElementById('energyVerdict');
     if (verdict) {
         verdict.innerText = feasible ? 'FEASIBLE' : 'CRITICAL MARATHON';
         verdict.className = 'badge ' + (feasible ? 'badge-ok' : 'badge-warn');
     }
 
-    if (measured) {
-        set('energyUseTitle', 'Measured use');
-        set('energyEstimated', used);
-        set('energyRange', 'from the battery · ' + Math.round(measured.wh) + ' Wh motor at '
-            + Math.round(measured.efficiency.efficiency * 100) + '%'
-            + (measured.efficiency.measured ? '' : ' (default)'));
-        set('energyBaseline', 'Model projection: ' + en.estimated + ' Wh (' + en.low + '–' + en.high + ' Wh)');
-    } else {
-        set('energyUseTitle', 'Estimated use');
-        set('energyEstimated', en.estimated);
-        set('energyRange', en.low + '–' + en.high + ' Wh');
-        set('energyBaseline', 'Baseline: ' + en.base + ' Wh (' + en.flat + ' flat + ' + en.climb + ' climb)');
-    }
+    set('energyUseTitle', 'Estimated use');
+    set('energyEstimated', en.estimated);
+    set('energyRange', en.low + '–' + en.high + ' Wh');
+    set('energyBaseline', 'Baseline: ' + en.base + ' Wh (' + en.flat + ' flat + ' + en.climb + ' climb)');
     set('energyUsable', res.usableWh);
     set('energyPack', 'of ' + selectedBattery + ' Wh pack');
     set('energyCushion', 'Safety cushion: ' + Math.max(0, res.usableWh - used) + ' Wh remaining at the finish');
@@ -4629,14 +4887,10 @@ function renderEnergyCard(res, selectedBattery) {
                     + 'these figures come from the generic model.';
             }
         } else if (res.basedOnRealRides) {
-            const fromRide = lastFactorSource === 'ride' && !!selectedRideMetrics;
             calBadge.classList.remove('hidden');
             calBadge.className = 'badge badge-soft';
-            calBadge.innerText = '×' + res.personalFactor.toFixed(2) + (fromRide ? ' this ride' : ' calibration');
-            calBadge.title = fromRide
-                ? 'Scaled by the consumption measured on this recording: ' + selectedRideMetrics.whPerKm
-                    + ' Wh/km over ' + selectedRideMetrics.km + ' km'
-                : 'Scaled by the calibration stored on this device';
+            calBadge.innerText = '×' + res.personalFactor.toFixed(2) + ' calibration';
+            calBadge.title = 'Scaled by the calibration stored on this device';
             if (factorNote) { factorNote.classList.add('hidden'); factorNote.innerText = ''; }
         } else {
             calBadge.classList.add('hidden');
@@ -4672,19 +4926,27 @@ function renderEnergyCard(res, selectedBattery) {
     }
 
     const dist = res.distribution || {};
+    const distKeys = (Array.isArray(res.selectedModes) && res.selectedModes.length
+        ? res.selectedModes
+        : MODE_KEYS).filter((k) => MODE_KEYS.includes(k));
     const bar = document.getElementById('modeBar');
     if (bar) {
-        bar.innerHTML = MODE_KEYS.map((k) => {
+        bar.innerHTML = distKeys.map((k) => {
             const pct = Math.max(0, Number(dist[k]) || 0);
             return '<span style="width:' + pct.toFixed(2) + '%;background:var(--mode-' + k + ')"></span>';
         }).join('');
     }
     const chips = document.getElementById('modeChips');
     if (chips) {
-        chips.innerHTML = MODE_KEYS.map((k) => {
+        chips.innerHTML = distKeys.map((k) => {
             const pct = Math.round(Number(dist[k]) || 0);
             return '<div class="mode-chip" data-mode="' + k + '"><strong>' + pct + '%</strong>' + k + '</div>';
         }).join('');
+    }
+    const modeWarning = document.getElementById('modeWarning');
+    if (modeWarning) {
+        modeWarning.innerText = res.modeWarning || '';
+        modeWarning.classList.toggle('hidden', !res.modeWarning);
     }
 }
 
@@ -4711,6 +4973,11 @@ function resetEnergyCard() {
         const el = document.getElementById(id);
         if (el) el.innerHTML = '';
     });
+    const modeWarning = document.getElementById('modeWarning');
+    if (modeWarning) {
+        modeWarning.innerText = '';
+        modeWarning.classList.add('hidden');
+    }
 }
 
 /* The Route analysis reads the Tuner's rider variables (bike, battery, weights,
@@ -4765,6 +5032,68 @@ function initTunerLiveInputs() {
     });
 }
 
+/* The Routes & Calibration tab has two views. The switch only shows/hides them: both keep
+   their state, and the plan is never rebuilt because the user looked at a
+   ride. */
+let routeView = 'plan';
+
+function switchRouteView(view) {
+    routeView = view === 'rides' ? 'rides' : 'plan';
+    const plan = document.getElementById('routePlanView');
+    const rides = document.getElementById('routeRidesView');
+    const planBtn = document.getElementById('routeViewPlanBtn');
+    const ridesBtn = document.getElementById('routeViewRidesBtn');
+    if (plan) plan.classList.toggle('hidden', routeView !== 'plan');
+    if (rides) rides.classList.toggle('hidden', routeView !== 'rides');
+    if (planBtn) {
+        planBtn.classList.toggle('is-active', routeView === 'plan');
+        planBtn.setAttribute('aria-selected', routeView === 'plan' ? 'true' : 'false');
+    }
+    if (ridesBtn) {
+        ridesBtn.classList.toggle('is-active', routeView === 'rides');
+        ridesBtn.setAttribute('aria-selected', routeView === 'rides' ? 'true' : 'false');
+    }
+    if (routeView === 'rides') {
+        /* Map and charts were built while the view was hidden: give them a
+           visible box before asking them to draw. */
+        requestAnimationFrame(() => {
+            if (rideMap) rideMap.resize();
+            if (loadedRides.length) rebuildRideGraphs();
+        });
+    }
+    updateExpandAllButton();
+}
+
+/* Open a card in Rides and bring it into view. The calibration card lives at
+   the bottom: a link from Plan must not leave the user at the top of a long
+   page wondering where it went. */
+function openRidesCard(id, expand) {
+    /* Coming from the Tuner, the whole Routes & Calibration tab is hidden: bring it in
+       first, then switch to Rides. */
+    if (document.getElementById('tabRoute').classList.contains('hidden')) switchTab('route');
+    switchRouteView('rides');
+    const card = document.getElementById(id);
+    if (!card) return;
+    card.classList.remove('hidden');
+    if (expand) {
+        if (id === 'ridesCalibration') setRouteSection('calibration', true);
+        else if (id === 'ridesLoadCard') setRouteSection('ridesLoad', true);
+    }
+    requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+
+function initRouteViewSwitch() {
+    const planBtn = document.getElementById('routeViewPlanBtn');
+    const ridesBtn = document.getElementById('routeViewRidesBtn');
+    if (planBtn) planBtn.addEventListener('click', () => switchRouteView('plan'));
+    if (ridesBtn) ridesBtn.addEventListener('click', () => switchRouteView('rides'));
+    const toRides = document.getElementById('planToRidesLink');
+    if (toRides) toRides.addEventListener('click', () => openRidesCard('ridesLoadCard', true));
+    const toPlan = document.getElementById('ridesToPlanLink');
+    if (toPlan) toPlan.addEventListener('click', () => switchRouteView('plan'));
+    switchRouteView('plan');
+}
+
 function switchTab(tabName) {
     const workspaces = {
         calc: { tab: document.getElementById('tabCalc'), button: document.getElementById('tabCalcBtn') },
@@ -4778,6 +5107,13 @@ function switchTab(tabName) {
                 workspaces[key].button.classList.toggle('is-active', active);
                 workspaces[key].button.setAttribute('aria-selected', active ? 'true' : 'false');
             });
+
+            if (tabName === 'route' && routeView === 'rides') {
+                requestAnimationFrame(() => {
+                    if (rideMap) rideMap.resize();
+                    if (loadedRides.length) rebuildRideGraphs();
+                });
+            }
 
             // The selected tab starts from its top: otherwise switching while
             // scrolled down lands mid-content (e.g. past the KB index).

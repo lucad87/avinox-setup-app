@@ -41,6 +41,6 @@ Privato:
 
 ## Stato attuale
 
-La prima tornata è **solo documentazione**: README, questo documento, `WHY-PRIVATE` e i due
-design docs. Il sync del codice condiviso (M1, modalità selezionabili, Routes & Calibration) è la
-fase successiva.
+La documentazione e il sync del codice condiviso sono completati. La base pubblica include M1,
+modalità selezionabili e Routes & Calibration; l'import cloud resta nell'overlay privato. Le
+prossime funzioni condivise seguono il flusso public-first descritto sopra.

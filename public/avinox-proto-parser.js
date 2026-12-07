@@ -114,7 +114,7 @@
     function parse(buffer, name) {
         var bytes = new Uint8Array(buffer), v = new DataView(buffer);
         if (bytes.length < HEADER_SIZE || v.getUint32(0, true) !== MAGIC) {
-            throw Error("This is not an Avinox cloud ride record.");
+            throw Error("This is not an Avinox ride recording.");
         }
         var start = v.getUint32(10, true), end = v.getUint32(14, true);
         var rawSerial = bytes.slice(110, 128), serial = "";

@@ -1,10 +1,10 @@
 # Modalità selezionabili — piano
 
-> Copia pubblica del design. La funzione è nella versione hosted; il sync del codice condiviso
-> nel repo pubblico è pianificato. L'import cloud non fa parte della base pubblica.
+> Copia pubblica del design. La funzione condivisa è in questa base; l'import cloud resta un
+> overlay privato e non è descritto qui.
 
 Ultimo aggiornamento: 7 dicembre 2026.
-Stato: design della versione hosted; sync pubblico pianificato.
+Stato: implementato nella base pubblica (senza cloud).
 Base: `master` = `6fb9b10` (logo dark live).
 
 ## Obiettivo

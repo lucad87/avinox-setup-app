@@ -321,6 +321,7 @@ a { color: var(--accent); }
 .calibration-cta { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: .5rem; }
 
 .rides-flow { width: 100%; }
+.rides-step { scroll-margin-top: calc(var(--header-h) + 12px); }
 .step-num {
     display: inline-flex;
     align-items: center;
@@ -1178,6 +1179,18 @@ a.btn { text-decoration: none; }
 
 /* Stato calibrazione nel Tuner */
 .calibration-status-card .kv-row { padding: 0; }
+.calibration-status-card[role="button"] { cursor: pointer; }
+.calibration-status-card[role="button"]:hover { border-color: var(--border-strong); }
+.calibration-status-card[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tuner-calibration-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .35rem .9rem;
+    flex-wrap: wrap;
+}
+.tuner-calibration-line .hint { margin: 0; }
+.tuner-calibration-line .link-btn { flex: 0 0 auto; }
 
 /* Badge privacy (parsing locale) */
 .privacy-badge {
@@ -1213,8 +1226,6 @@ code {
 /* Card Calibration (tab Rides): respiro tra gli elementi */
 #calibrationBadge { margin-bottom: .3rem; }
 #calibrationReport .card { margin-bottom: .6rem; }
-#calibrationReport .btn { margin-top: .7rem; }
-#useRideAverages { margin-top: .2rem; }
 
 /* Calibration shown on its own (factor stored, rides not loaded): the step
    number is meaningless without step 2, so it is hidden. */
@@ -1947,9 +1958,293 @@ html[data-theme="dark"] .badge-danger { background: rgba(232, 101, 76, .16); bor
 html[data-theme="dark"] .badge-warn { background: rgba(240, 128, 51, .16); border-color: rgba(240, 128, 51, .5); }
 
 /* Logo: sul fondo scuro il drop-shadow antracite non serve più */
+html[data-theme="dark"] .brand-logo {
+    content: url('/assets/logo-full-dark.png');
+}
+html[data-theme="dark"] .brand-mark {
+    content: url('/assets/logo-mark-dark.png');
+}
 html[data-theme="dark"] .brand-logo,
 html[data-theme="dark"] .brand-mark { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
 
 /* Mode-change waypoints: which names the alerts carry. */
 .waypoint-naming label { display: inline-flex; align-items: center; gap: .3rem; margin-right: .75rem; color: var(--muted); cursor: pointer; }
 .waypoint-naming input { margin: 0; }
+
+/* Selected plan: the modes in use, the expected numbers and their band. */
+.mode-plan {
+    margin: 0;
+    padding: .85rem 1rem .9rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--r-lg);
+    background:
+        linear-gradient(135deg, var(--accent-soft) 0%, transparent 60%),
+        var(--surface);
+    box-shadow: var(--shadow);
+}
+.mode-plan-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem .85rem;
+    flex-wrap: wrap;
+    margin-bottom: .65rem;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid var(--border);
+}
+.mode-plan-title { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.mode-plan-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.mode-plan-modes { display: flex; flex-wrap: wrap; gap: .3rem; }
+.mode-plan-help { font-size: 11.5px; color: var(--faint); }
+/* Empty warning slot: out of the flex flow, so it does not add a second gap. */
+#calcWarnings:empty { display: none; }
+.mode-plan-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .32rem;
+    padding: .12rem .52rem .12rem .44rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ink);
+}
+.mode-plan-pill::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dot, var(--faint));
+}
+.mode-plan-pill[data-mode="eco"] { --dot: var(--mode-eco); }
+.mode-plan-pill[data-mode="auto"] { --dot: var(--mode-auto); }
+.mode-plan-pill[data-mode="trail"] { --dot: var(--mode-trail); }
+.mode-plan-pill[data-mode="turbo"] { --dot: var(--mode-turbo); }
+
+.mode-plan-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: start;
+}
+.mode-plan-stat {
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--border);
+}
+.mode-plan-stat:first-child { padding-left: 0; border-left: 0; }
+.mode-plan-stat-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.mode-plan-stat-value {
+    font-size: 1.65rem;
+    line-height: 1.15;
+    font-weight: 800;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+.mode-plan-stat-band-value {
+    font-size: 1.05rem;
+    line-height: 1.5;
+    padding-top: .18rem;
+    font-weight: 400;
+    color: var(--text);
+}
+.mode-plan.is-single .mode-plan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mode-plan.is-single .mode-plan-stat-band { display: none; }
+@media (max-width: 640px) {
+    .mode-plan { padding: .75rem .8rem .8rem; }
+    .mode-plan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mode-plan-stat { padding-left: .7rem; }
+    .mode-plan-stat-band {
+        grid-column: 1 / -1;
+        margin-top: .55rem;
+        padding: .5rem 0 0;
+        border-left: 0;
+        border-top: 1px dashed var(--border);
+    }
+    .mode-plan-stat-value { font-size: 1.4rem; }
+    .mode-plan-stat-band-value { font-size: 1rem; padding-top: 0; }
+    .mode-plan-help { flex-basis: 100%; }
+}
+
+#resultsGrid .mode-card {
+    cursor: pointer;
+    transition: opacity .15s ease, border-color .15s ease;
+}
+#resultsGrid .mode-card:hover { border-color: var(--border-strong); }
+#resultsGrid .mode-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode-card.is-excluded { opacity: .55; }
+.mode-card.is-excluded:hover { opacity: .78; }
+.mode-warning {
+    margin: .45rem 0 0;
+    padding: .5rem .65rem;
+    border-left: 3px solid var(--warn);
+    border-radius: var(--r-sm);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+}
+
+/* Route: two views behind one switch. Plan keeps its own state, Rides keeps
+   its own; switching does not reload either. */
+.route-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    flex-wrap: wrap;
+}
+.route-switch {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: .2rem;
+    padding: .22rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+.route-switch-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: .38rem .9rem;
+    border-radius: 999px;
+    cursor: pointer;
+}
+.route-switch-btn:hover { color: var(--ink); }
+.route-switch-btn.is-active {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+}
+.route-view { display: flex; flex-direction: column; gap: 1rem; }
+.route-view.hidden { display: none; }
+
+/* Plan: whether the numbers are generic or personal, before any analysis. */
+.plan-calibration-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    flex-wrap: wrap;
+    padding: .55rem .75rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    font-size: 12px;
+    color: var(--muted);
+}
+.plan-calibration-text strong { color: var(--ink); }
+
+/* Rides: the library and the measured-vs-model card. */
+.ride-library { display: flex; flex-direction: column; gap: .4rem; }
+.ride-library-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .1rem;
+    width: 100%;
+    padding: .55rem .7rem;
+    text-align: left;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+}
+.ride-library-row:hover { border-color: var(--border-strong); }
+.ride-library-row.is-active {
+    border-color: var(--accent);
+    box-shadow: var(--focus);
+}
+.ride-library-main { font-size: 13px; font-weight: 700; color: var(--ink); }
+.ride-library-sub { font-size: 11.5px; color: var(--muted); }
+
+.ride-summary {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    padding: .75rem .85rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+}
+.ride-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: .7rem;
+}
+.ride-summary-item { display: flex; flex-direction: column; gap: .1rem; }
+.ride-summary-label {
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.ride-summary-item strong {
+    font-size: 1.2rem;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+.ride-summary-note { font-size: 11.5px; color: var(--faint); }
+.ride-summary-modes { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.ride-summary-actions { display: flex; justify-content: flex-end; }
+.ride-mode-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .25rem;
+    padding: .18rem .5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.ride-mode-chip strong { font-size: 12px; color: var(--ink); }
+.ride-mode-chip[data-mode="eco"] { border-color: var(--mode-eco); }
+.ride-mode-chip[data-mode="auto"] { border-color: var(--mode-auto); }
+.ride-mode-chip[data-mode="trail"] { border-color: var(--mode-trail); }
+.ride-mode-chip[data-mode="turbo"] { border-color: var(--mode-turbo); }
+.ride-mode-chip[data-mode="custom"] { border-color: var(--mode-custom); }
+
+@media (max-width: 640px) {
+    .route-toolbar { align-items: stretch; }
+    .route-switch { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .route-switch-btn { width: 100%; padding: .42rem .5rem; }
+    .route-toolbar #routeExpandAll { width: 100%; }
+    /* The Route form is two columns on desktop; on a phone the surface
+       composition needs the full width. */
+    #tabRoute .field-row { grid-template-columns: 1fr; }
+    /* Card headers: the actions take their own row instead of pushing the
+       last button past the card edge. In the plan loader Analyze owns one
+       row; Change file and Export GPX share the next one. */
+    .step-head { align-items: flex-start; }
+    .step-actions { flex: 1 1 100%; }
+    #planLoadCard .step-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    #planLoadCard .step-actions .btn { width: 100%; }
+    #planLoadCard .step-actions .btn-primary { grid-column: 1 / -1; }
+    .export-long { display: none; }
+}

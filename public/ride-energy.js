@@ -104,11 +104,13 @@
      * AUTO), not the button cycle (Off > Auto > Eco > Trail > Turbo) nor a
      * reordered list. DJI documents no IDs: this comes from real rides, where
      * 1 held a low fixed ratio, 2 a middle one, 3 the highest and 4 moved
-     * with the gradient as AUTO does; 20/21 were two custom modes. Each value
-     * is also described by what the motor did, so a wrong name shows.
+     * with the gradient as AUTO does. 5 is Boost, the short maximum-assist
+     * state: on the M1 rides it is the only value that reaches the motor's
+     * peak power. 20/21 were two custom modes. Each value is also described
+     * by what the motor did, so a wrong name shows.
      * ---------------------------------------------------------------- */
 
-    var KNOWN_ASSIST_NAMES = { 1: 'ECO', 2: 'TRAIL', 3: 'TURBO', 4: 'AUTO' };
+    var KNOWN_ASSIST_NAMES = { 1: 'ECO', 2: 'TRAIL', 3: 'TURBO', 4: 'AUTO', 5: 'BOOST' };
     var FIRST_CUSTOM_ASSIST = 20;
     var PEDALLING_W = 60;
     var GRADE_LOOKAHEAD_M = 50;

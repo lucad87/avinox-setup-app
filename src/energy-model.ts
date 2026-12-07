@@ -374,6 +374,22 @@ export function estimateRouteEnergy(i: RouteEnergyInput) {
 export type ModeKey = 'eco' | 'auto' | 'trail' | 'turbo';
 export const MODE_KEYS: ModeKey[] = ['eco', 'auto', 'trail', 'turbo'];
 
+/**
+ * The modes a client actually wants to use. Absent means all (old clients);
+ * an explicit but empty/unknown set is invalid, not a silent fallback.
+ */
+export function readModeKeys(value: unknown): ModeKey[] | null {
+    if (value == null) return [...MODE_KEYS];
+    const raw = Array.isArray(value) ? value : String(value).split(',');
+    const wanted = new Set<ModeKey>();
+    for (const item of raw) {
+        const key = String(item).trim().toLowerCase() as ModeKey;
+        if (MODE_KEYS.includes(key)) wanted.add(key);
+    }
+    if (!wanted.size) return null;
+    return MODE_KEYS.filter((key) => wanted.has(key));
+}
+
 export const REFERENCE_CLIMB_M_PER_KM = 15;
 export const REFERENCE_SURFACE = 'mixed';
 
@@ -405,16 +421,25 @@ export function movingSpeedKmH(climbMPerKm: number, riderW: number, motorW: numb
     return 1 / (climbing / vClimb + (1 - climbing) / FLAT_SPEED_KMH);
 }
 
-/** Share of the distance ridden in each mode, from the climbing share of the energy (0..1). */
-export function modeMixFor(climbRatio: number): Record<ModeKey, number> {
+/** Share of the distance ridden in each mode, from the climbing share of the energy (0..1).
+ *  The selected modes keep their relative shares; the excluded ones are zero.
+ *  When the chosen subset has no share at all on this terrain (for example
+ *  TURBO alone on a flat route), the subset is split equally instead. */
+export function modeMixFor(climbRatio: number, allowed: ModeKey[] = MODE_KEYS): Record<ModeKey, number> {
     const c = clamp(climbRatio, 0, 1);
     const f = 1 - c;
-    return {
+    const base: Record<ModeKey, number> = {
         eco: 0.40 * f + 0.15 * c,
         auto: 0.50 * f + 0.45 * c,
         trail: 0.10 * f + 0.32 * c,
         turbo: 0.00 * f + 0.08 * c
     };
+    const kept = MODE_KEYS.filter((key) => allowed.includes(key));
+    const use = kept.length ? kept : MODE_KEYS;
+    const sum = use.reduce((total, key) => total + base[key], 0);
+    const out = { eco: 0, auto: 0, trail: 0, turbo: 0 } as Record<ModeKey, number>;
+    for (const key of use) out[key] = sum > 0 ? base[key] / sum : 1 / use.length;
+    return out;
 }
 
 export function motorShareOf(motorW: number, riderW: number): number {
@@ -428,6 +453,8 @@ export interface TunerRangeInput {
     modeMotorW: Record<ModeKey, number>;
     stockMotorW: Record<ModeKey, number>;
     real: MeasuredRides | null;
+    /** Modes the rider actually uses; absent means all of them. */
+    modes?: ModeKey[];
 }
 
 export interface ModeRange {
@@ -461,7 +488,11 @@ export function tunerRanges(i: TunerRangeInput) {
         }
         : { climbMPerKm: REFERENCE_CLIMB_M_PER_KM, surfaceId: REFERENCE_SURFACE, steepShare: 0 };
     const terrain = terrainEnergy({ km: 1, hm: ground.climbMPerKm, totalWeight: i.totalWeight, ...ground });
+    /* The per-mode ranges are the mode's own measurement on the reference
+       ground: filtering the cards must not silently change them. The selected
+       mix is only the plan's expected split, used for the range band. */
     const mix = modeMixFor(terrain.climb / terrain.base);
+    const selectedMix = modeMixFor(terrain.climb / terrain.base, i.modes ?? MODE_KEYS);
     const referenceWhPerKm = terrain.estimated * personal.factor;
 
     const ridesShare = calibrated ? i.real!.motorShare : null;
@@ -489,6 +520,7 @@ export function tunerRanges(i: TunerRangeInput) {
         ground: { ...ground, basis: calibrated ? 'rides' : 'reference' },
         anchor: ridesShare != null ? 'rides' : 'stock',
         mix,
+        selectedMix,
         personal,
         modes: perMode(i.modeMotorW),
         stock: perMode(i.stockMotorW)

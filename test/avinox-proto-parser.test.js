@@ -42,6 +42,15 @@ test('a missing GPS fix leaves the position null', () => {
     assert.equal(samples[0].longitude, null);
 });
 
+test('an M1 recording keeps its serial and the Boost assist value', () => {
+    const { metadata, samples } = parse(
+        buildProto([{ ...BASE, assist: 5 }], { serial: '85FAN4E00510H3' }),
+        'ride_rec_85FAN4E00510H3_1001.proto'
+    );
+    assert.equal(metadata.serial, '85FAN4E00510H3');
+    assert.equal(samples[0].assist, 5);
+});
+
 test('a file that is not a recording is refused', () => {
     assert.throws(() => parse(new ArrayBuffer(300)), /not an Avinox/);
 });
