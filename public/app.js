@@ -2880,8 +2880,22 @@ function initPresetState() {
    arrive later and would show the previous motor until the next click. */
 let setupRequestSeq = 0;
 
+/* The total lives with the two weights it is made of and follows them while
+   they are edited, without waiting for the debounced calculation. */
+function updateWeightTotal() {
+    const el = document.getElementById('sysWeight');
+    if (!el) return;
+    const rider = parseFloat(document.getElementById('riderWeight').value);
+    const bike = parseFloat(document.getElementById('bikeWeight').value);
+    const total = rider + bike;
+    el.innerText = Number.isFinite(total)
+        ? (Math.round(total * 10) / 10) + ' kg'
+        : '-- kg';
+}
+
 async function updateSetup() {
     const seq = ++setupRequestSeq;
+    updateWeightTotal();
     const chosen = selectedModes();
     const selectedBattery = selectedBatteryWh();
     document.getElementById('rangeChartTitle').innerText = 'Range & Duration • ' + selectedBatteryId() + ' ' + selectedBattery + ' Wh';
@@ -2912,7 +2926,7 @@ async function updateSetup() {
         if (seq !== setupRequestSeq) return null;
         const res = response.data;
         saveForm();
-        document.getElementById('sysWeight').innerText = 'Total Weight: ' + res.totalWeight + ' kg';
+        document.getElementById('sysWeight').innerText = (Math.round(res.totalWeight * 10) / 10) + ' kg';
         
         const modes = [
             { name: 'ECO', key: 'eco', val: parseFloat(data.ecoWkg), data: res.eco, desc: 'Maximum range baseline profile.' },
@@ -4991,6 +5005,7 @@ function resetEnergyCard() {
 let tunerInputTimer = null;
 
 function scheduleFromTuner() {
+    updateWeightTotal();
     if (tunerInputTimer) clearTimeout(tunerInputTimer);
     tunerInputTimer = setTimeout(() => {
         tunerInputTimer = null;

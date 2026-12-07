@@ -125,6 +125,10 @@
                                         <input type="number" id="bikeWeight" value="23" required class="input">
                                     </div>
                                 </div>
+                                <div class="weight-total">
+                                    <span>Total weight</span>
+                                    <strong id="sysWeight" aria-live="polite">-- kg</strong>
+                                </div>
                                 <div class="field-row">
                                     <div class="field">
                                         <label for="cadence">Cadence (RPM)</label>
@@ -221,14 +225,6 @@
                             <button type="button" id="welcomeDismiss" class="btn btn-ghost btn-sm">Not now</button>
                         </div>
                     </aside>
-
-                    <div class="summary-bar">
-                        <div>
-                            <h2 class="card-title">Avinox App Custom Setup</h2>
-                            <p class="card-subtitle">Copy these exact values into your DJI Avinox mobile application</p>
-                        </div>
-                        <span id="sysWeight" class="summary-item" aria-live="polite">Total Weight: -- kg</span>
-                    </div>
 
                     <div class="mode-plan hidden" id="modePlan" aria-live="polite">
                         <div class="mode-plan-head">
