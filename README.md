@@ -173,8 +173,10 @@ runtime charts follow what you set.
 
 The analysis details (grades, climbs and descents, surfaces, map, elevation profile, proposed modes) sit in collapsible
 blocks whose header carries the key figure; the verdict and the consumption stay visible. The
-analysis reads the Tuner's values and follows them: change weight, cadence or rider power there and
-it recalculates by itself.
+analysis reads the Tuner's values and refreshes when they change. The route's total energy follows
+the terrain and the system weight; Rider Power and cadence change the proposed modes and the
+Tuner's per-mode ranges, not that total. The riding style changes the Tuner's base modes and ranges
+only: the Plan proposes its own route modes.
 
 ### Shared features and hosted
 
