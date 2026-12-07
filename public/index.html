@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
     <link rel="apple-touch-icon" href="/assets/favicon-180.png">
-    <meta name="theme-color" content="#F2F0E8">
+    <meta name="theme-color" content="#F7F4EC">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="description" content="Custom assist mode setup and route planning for DJI Avinox M2 and M2S e-bike motors.">
     <meta property="og:type" content="website">
@@ -50,32 +50,67 @@
 <body>
     <div id="app">
 
-        <header class="app-header">
-            <div class="brand">
-                <img src="/assets/logo-full.png" alt="Avinox Calc" class="brand-logo">
-                <img src="/assets/logo-mark.png" alt="Avinox Calc" class="brand-mark">
-            </div>
-            <nav class="tabs" role="tablist" aria-label="Avinox Calc workspaces">
-                <button id="tabCalcBtn" onclick="switchTab('calc')" class="tab is-active" role="tab" aria-selected="true" aria-controls="tabCalc">
-                    Tuner
+        <aside class="app-rail" aria-label="Avinox Calc">
+            <a class="rail-brand" href="/" aria-label="Avinox Calc">
+                <img class="rail-logo-full" src="/assets/logo-full.png" alt="Avinox Calc">
+                <img class="rail-logo-mark" src="/assets/logo-mark.png" alt="Avinox Calc">
+            </a>
+            <nav class="rail-nav" role="tablist" aria-label="Avinox Calc workspaces">
+                <button id="tabCalcBtn" type="button" class="rail-item is-active" data-tab="calc" role="tab" aria-selected="true" aria-controls="tabCalc" onclick="switchTab('calc')">
+                    <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+                    <span data-i18n="nav.stima">Estimate</span>
                 </button>
-                <button id="tabRouteBtn" onclick="switchTab('route')" class="tab" role="tab" aria-selected="false" aria-controls="tabRoute">
-                    Route
+                <button id="tabRouteBtn" type="button" class="rail-item" data-tab="route" role="tab" aria-selected="false" aria-controls="tabRoute" onclick="switchTab('route')">
+                    <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h5a4 4 0 0 1 0 8h-2a4 4 0 0 0 0 8h5"/></svg>
+                    <span data-i18n="nav.percorso">Route</span>
                 </button>
             </nav>
-            <div class="header-actions">
-                <button id="installApp" type="button" class="btn btn-primary btn-sm install-btn hidden" title="Install Avinox Calc">Install</button>
-                <button id="exportDataBtn" type="button" class="btn btn-ghost btn-sm data-btn" title="Export your data (routes, rides, calibration) to a file" aria-label="Export data"><span class="data-icon" aria-hidden="true">⤓</span><span class="data-label">Export</span></button>
-                <button id="importDataBtn" type="button" class="btn btn-ghost btn-sm data-btn" title="Import a data file exported from Avinox Calc" aria-label="Import data"><span class="data-icon" aria-hidden="true">⤒</span><span class="data-label">Import</span></button>
-                <input type="file" id="importDataInput" accept=".json,application/json" class="hidden">
-                <button id="resetAppBtn" type="button" class="btn btn-ghost btn-sm reset-app" title="Clear all data: loaded routes and rides, calibration and saved settings"><span class="reset-long">Clear all data</span><span class="reset-short">Clear</span></button>
-                <button id="kbOpenBtn" type="button" class="btn btn-ghost btn-sm kb-open" aria-label="Open Knowledge Base" title="Knowledge Base">?</button>
-                <button id="themeToggle" type="button" class="btn btn-ghost btn-sm theme-toggle" aria-label="Switch to dark mode"><span class="tt-icon">☾</span><span class="tt-label">Dark</span></button>
+            <div class="rail-spacer"></div>
+            <div class="rail-tools">
+                <div class="header-actions" id="headerActions">
+                    <button id="installApp" type="button" class="btn btn-primary btn-sm install-btn hidden" title="Install Avinox Calc"><span data-i18n="actions.install">Install</span></button>
+                    <button id="exportDataBtn" type="button" class="btn btn-ghost btn-sm data-btn" title="Export your data (routes, rides, calibration) to a file" aria-label="Export data"><span class="data-icon" aria-hidden="true">⤓</span><span class="data-label" data-i18n="actions.export">Export</span></button>
+                    <button id="importDataBtn" type="button" class="btn btn-ghost btn-sm data-btn" title="Import a data file exported from Avinox Calc" aria-label="Import data"><span class="data-icon" aria-hidden="true">⤒</span><span class="data-label" data-i18n="actions.import">Import</span></button>
+                    <input type="file" id="importDataInput" accept=".json,application/json" class="hidden">
+                    <button id="resetAppBtn" type="button" class="btn btn-ghost btn-sm reset-app" title="Clear all data: loaded routes and rides, calibration and saved settings"><span class="reset-long" data-i18n="actions.clear">Clear all data</span><span class="reset-short" data-i18n="actions.clearShort">Clear</span></button>
+                    <button id="kbOpenBtn" type="button" class="btn btn-ghost btn-sm kb-open" aria-label="Open the guide" title="Guide"><span class="rail-ico-text" aria-hidden="true">?</span><span data-i18n="nav.guide">Guide</span></button>
+                    <button id="themeToggle" type="button" class="btn btn-ghost btn-sm theme-toggle" aria-label="Switch to dark mode"><span class="tt-icon">☾</span><span class="tt-label">Dark</span></button>
+                </div>
+                <button id="langToggle" type="button" class="rail-item rail-lang" data-lang-toggle aria-label="Switch language">
+                    <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 2.5 14.6 0 17M12 3.5c-2.5 2.4-2.5 14.6 0 17"/></svg>
+                    <span>Italiano</span>
+                </button>
+            </div>
+        </aside>
+
+        <header class="app-header">
+            <a class="brand" href="/" aria-label="Avinox Calc">
+                <img src="/assets/logo-mark.png" alt="Avinox Calc" class="brand-mark">
+            </a>
+            <div class="mobile-head-actions">
+                <button id="langToggleMobile" type="button" class="btn btn-ghost btn-sm" data-lang-toggle aria-label="Switch language">Italiano</button>
+                <button id="moreBtn" type="button" class="btn btn-ghost btn-sm more-btn" aria-label="More actions" aria-expanded="false">⋯</button>
             </div>
         </header>
+        <div id="mobileMenu" class="mobile-menu hidden"></div>
+
+        <nav class="mobile-dock" aria-label="Sections">
+            <button id="mTabCalcBtn" type="button" class="dock-item is-active" data-tab="calc" onclick="switchTab('calc')">
+                <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+                <span data-i18n="nav.stima">Estimate</span>
+            </button>
+            <button id="mTabRouteBtn" type="button" class="dock-item" data-tab="route" onclick="switchTab('route')">
+                <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h5a4 4 0 0 1 0 8h-2a4 4 0 0 0 0 8h5"/></svg>
+                <span data-i18n="nav.percorso">Route</span>
+            </button>
+            <button id="mGuideBtn" type="button" class="dock-item">
+                <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+                <span data-i18n="nav.guide">Guide</span>
+            </button>
+        </nav>
 
         <!-- ============================== Engine Tuner ============================== -->
-        <div id="tabCalc" class="block">
+        <div id="tabCalc">
 
             <aside class="sidebar">
                 <div class="sidebar-body">
@@ -223,8 +258,8 @@
 
                     <div class="summary-bar">
                         <div>
-                            <h2 class="card-title">Avinox App Custom Setup</h2>
-                            <p class="card-subtitle">Copy these exact values into your DJI Avinox mobile application</p>
+                            <h2 class="card-title" data-i18n="summary.title">Your Avinox setup</h2>
+                            <p class="card-subtitle" data-i18n="summary.subtitle">Copy these exact values into your DJI Avinox mobile application</p>
                         </div>
                         <span id="sysWeight" class="summary-item" aria-live="polite">Total Weight: -- kg</span>
                     </div>
@@ -1155,6 +1190,7 @@
         </a>
     </footer>
 
+    <script src="/i18n.js"></script>
     <script src="/app.js"></script>
 </body>
 </html>
