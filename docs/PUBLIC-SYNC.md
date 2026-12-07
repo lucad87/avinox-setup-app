@@ -13,15 +13,17 @@
 Pubblico:
 
 - `src/energy-model.ts`, `src/server.ts` senza blocco cloud;
+- `src/overlay.ts` come stub no-op (`registerOptionalRoutes`);
 - `public/app.js`, `public/index.html`, `public/styles.css` senza UI cloud;
 - parser, grafici, mappa, export, KB/welcome nella variante locale;
 - design docs e test condivisi.
 
 Privato:
 
-- `src/avinox-cloud.ts` e test;
+- `src/overlay.ts` che registra il cloud;
+- `src/cloud/*` (client Avinox, rotte, test);
+- `public/cloud-overlay.js` e `public/cloud-overlay.css`;
 - rotte `/api/cloud/*`, sessioni, chiavi;
-- dialog/riga cloud e test cloud;
 - deploy, compose, `.env`, runbook.
 
 ## Checklist di sync pubblico
@@ -29,10 +31,10 @@ Privato:
 1. Parti dal branch pubblico aggiornato.
 2. Copia solo i file e i blocchi condivisi.
 3. Verifica che non compaiano marker privati:
-   - `avinox-cloud`
+   - `avinox-cloud`, `registerCloudRoutes`
    - `/api/cloud`
    - `x-cloud-session`
-   - `cloudDialog`, `cloudImportRow`
+   - `cloudDialog`, `cloudImportRow`, `cloud-overlay`
    - `AVINOX_MC_KEY`, `AVINOX_WK_`
 4. Aggiorna le varianti pubbliche di README, KB e welcome (niente cloud).
 5. Bump del service worker.
