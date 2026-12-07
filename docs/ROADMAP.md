@@ -2,6 +2,10 @@
 
 Stato aggiornato: 2026-09-26 · versione corrente: **2.0.0** (in merge il refactor UI v2.1: due tab, Tuner + Route)
 
+> Questa roadmap copre la base pubblica. La versione hosted include anche M1, modalità
+> selezionabili, Routes & Calibration e l'import cloud opzionale (overlay privato); vedi README e
+> [PUBLIC-SYNC.md](PUBLIC-SYNC.md). Il sync delle parti condivise è pianificato.
+
 Legenda: ✅ fatto · 🚧 in corso · 📋 backlog · ❓ da verificare sul campo
 
 ---
