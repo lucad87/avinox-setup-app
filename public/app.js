@@ -3914,6 +3914,7 @@ window.addEventListener('DOMContentLoaded', () => {
     initRideSummaryDialog();
     initAppReset();
     initInstallButton();
+    initShell();
     initRouteSections();
     initTunerCalibrationCta();
     initDataTransfer();
@@ -4303,15 +4304,18 @@ function initKbDialog() {
     if (!btn) return;
     const root = document.documentElement;
     const apply = (theme) => {
+        const dark = theme === 'dark';
+        const t = (key, fallback) => (window.AvinoxI18n ? AvinoxI18n.t(key) : fallback);
         root.setAttribute('data-theme', theme);
-        btn.querySelector('.tt-icon').textContent = theme === 'dark' ? '☼' : '☾';
-        btn.querySelector('.tt-label').textContent = theme === 'dark' ? 'Light' : 'Dark';
-        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.querySelector('.tt-icon').textContent = dark ? '☼' : '☾';
+        btn.querySelector('.tt-label').textContent = t(dark ? 'theme.light' : 'theme.dark', dark ? 'Light' : 'Dark');
+        btn.setAttribute('aria-label', t(dark ? 'theme.ariaLight' : 'theme.ariaDark', dark ? 'Switch to light mode' : 'Switch to dark mode'));
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#1A1E23' : '#F2F0E8');
+        if (meta) meta.setAttribute('content', dark ? '#121A15' : '#F7F4EC');
     };
     const stored = localStorage.getItem('avinox-theme');
     apply(stored === 'dark' || stored === 'light' ? stored : root.getAttribute('data-theme') || 'light');
+    document.addEventListener('avinox:lang', () => apply(root.getAttribute('data-theme') || 'light'));
     btn.addEventListener('click', () => {
         const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         try { localStorage.setItem('avinox-theme', next); } catch (e) { /* ignore */ }
@@ -4766,20 +4770,73 @@ function initTunerLiveInputs() {
 }
 
 function switchTab(tabName) {
-    const workspaces = {
-        calc: { tab: document.getElementById('tabCalc'), button: document.getElementById('tabCalcBtn') },
-        route: { tab: document.getElementById('tabRoute'), button: document.getElementById('tabRouteBtn') }
+    const views = {
+        calc: document.getElementById('tabCalc'),
+        route: document.getElementById('tabRoute')
     };
 
-            Object.keys(workspaces).forEach((key) => {
-                const active = key === tabName;
-                workspaces[key].tab.classList.toggle('hidden', !active);
-                workspaces[key].tab.classList.toggle('block', active);
-                workspaces[key].button.classList.toggle('is-active', active);
-                workspaces[key].button.setAttribute('aria-selected', active ? 'true' : 'false');
-            });
+    Object.keys(views).forEach((key) => {
+        const el = views[key];
+        if (!el) return;
+        el.classList.toggle('hidden', key !== tabName);
+    });
 
-            // The selected tab starts from its top: otherwise switching while
-            // scrolled down lands mid-content (e.g. past the KB index).
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+    /* The rail and the mobile dock both carry [data-tab] buttons. */
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+        const active = btn.getAttribute('data-tab') === tabName;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const menu = document.getElementById('mobileMenu');
+    if (menu) menu.classList.add('hidden');
+
+    // The selected tab starts from its top: otherwise switching while
+    // scrolled down lands mid-content (e.g. past the KB index).
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* R0 shell: the actions live in the desktop rail and move into the mobile
+   menu; the guide button in the mobile dock opens the same KB dialog. */
+function initShell() {
+    const actions = document.getElementById('headerActions');
+    const rail = document.querySelector('.rail-tools');
+    const menu = document.getElementById('mobileMenu');
+    const more = document.getElementById('moreBtn');
+    const langBtn = document.getElementById('langToggle');
+
+    if (actions && rail && menu) {
+        const desktop = window.matchMedia('(min-width: 1024px)');
+        const place = () => {
+            if (desktop.matches) {
+                if (actions.parentElement !== rail) rail.insertBefore(actions, langBtn || null);
+            } else if (actions.parentElement !== menu) {
+                menu.appendChild(actions);
+            }
+        };
+        place();
+        if (desktop.addEventListener) desktop.addEventListener('change', place);
+        else if (desktop.addListener) desktop.addListener(place);
+
+        if (more) {
+            more.addEventListener('click', () => {
+                const open = menu.classList.toggle('hidden');
+                more.setAttribute('aria-expanded', open ? 'false' : 'true');
+            });
+            document.addEventListener('click', (e) => {
+                if (menu.classList.contains('hidden')) return;
+                if (menu.contains(e.target) || more.contains(e.target)) return;
+                menu.classList.add('hidden');
+                more.setAttribute('aria-expanded', 'false');
+            });
         }
+    }
+
+    const guide = document.getElementById('mGuideBtn');
+    if (guide) {
+        guide.addEventListener('click', () => {
+            const kb = document.getElementById('kbOpenBtn');
+            if (kb) kb.click();
+        });
+    }
+}
