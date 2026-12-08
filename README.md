@@ -83,6 +83,17 @@ visita successiva. Nell'header: **Export** (un file JSON con i file caricati e l
 **Import** (per rimetterli, anche su un altro browser) e **Clear all data** (cancella tutto:
 file, calibrazione e impostazioni salvate).
 
+### Cache delle risposte OpenStreetMap
+
+Le risposte di Overpass restano in memoria (mai su disco) per evitare richieste duplicate quando
+la stessa traccia viene analizzata più volte. La chiave è la **query Overpass esatta**: due
+tracce con gli stessi campioni condividono la risposta. La cache dura **5 minuti** e tiene al
+massimo **32 voci**; quando è piena esce la voce usata meno di recente. Vengono salvate solo le
+risposte riuscite: un errore di rete o HTTP non entra mai in cache. Le opzioni sono `ttlMs`,
+`maxEntries` e il clock `now` in `AvinoxOsm.createCache({ ttlMs, maxEntries, now })`;
+`AvinoxOsm.clearCache()` svuota la cache condivisa. Chi passa un proprio `fetch` può passare
+anche `cache: <istanza>` per usare una cache dedicata.
+
 La guida integra è nel **?** in alto a destra (Knowledge Base).
 
 ## Stack
@@ -219,6 +230,17 @@ This public base does not include that feature.
 Loaded routes and recordings stay on the device (IndexedDB) and are restored on the next visit. In the header:
 **Export** (one JSON file with the loaded files plus the calibration), **Import** (to restore them,
 on another browser too) and **Clear all data** (removes files, calibration and saved settings).
+
+### OpenStreetMap response cache
+
+Overpass answers stay in memory (never on disk) so the same track analysed twice is not fetched
+twice. The key is the **exact Overpass query**: two tracks with the same samples share the answer.
+The cache lives **5 minutes** and holds at most **32 entries**; when full, the least recently used
+entry goes. Only successful answers are stored: a network or HTTP error is never cached. The
+options are `ttlMs`, `maxEntries` and the `now` clock in
+`AvinoxOsm.createCache({ ttlMs, maxEntries, now })`; `AvinoxOsm.clearCache()` empties the shared
+cache. A caller that supplies its own `fetch` can also pass `cache: <instance>` for a dedicated
+cache.
 
 The built-in guide is behind the **?** in the header (Knowledge Base).
 
