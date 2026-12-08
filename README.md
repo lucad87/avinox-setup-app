@@ -112,6 +112,8 @@ La guida integra è nel **?** in alto a destra (Knowledge Base).
 | `npm run build` | Compila TypeScript in `dist/` |
 | `npm run serve` | Avvia la versione compilata |
 | `npm test` | Test del modello energetico, delle API e dell'energia dei giri |
+| `npm run test:e2e` | Suite Playwright locale (avvia l'app su `127.0.0.1:3080`) |
+| `npm run test:e2e:prod` | Smoke test read-only sull'app deployata |
 
 ## Docker
 
@@ -139,7 +141,42 @@ npm test
   generatore di registrazioni sintetiche), pendenze, salite e discese, superfici (mix e lettore
   OpenStreetMap).
 
-La verifica end-to-end nel browser resta manuale.
+### Test end-to-end (Playwright)
+
+Prerequisiti: Node 20+, dipendenze installate (`npm ci` o `npm install`) e un Chromium
+utilizzabile da Playwright.
+
+```bash
+npm run test:e2e        # suite locale, avvia l'app su http://127.0.0.1:3080
+npm run test:e2e:prod   # smoke test read-only su https://avinox-calculator.lucad.cloud
+```
+
+La suite locale (`e2e/local.spec.ts`, config `playwright.config.ts`) avvia `npm start` con
+`webServer` (riusa un server già in ascolto), carica `/` e `/welcome`, verifica status, titolo,
+heading e navigazione, cambia scheda Tuner / Routes & Calibration, attiva e disattiva il tema
+scuro, e controlla il layout a 1440x900 e 390x844 senza overflow orizzontale. Ogni test
+fallisce sui console error. Non vengono caricate route, non si lanciano analisi né chiamate OSM.
+
+La suite di produzione (`e2e/prod.spec.ts`, config `playwright.prod.config.ts`) non ha
+`webServer` e fa solo controlli read-only: status, titolo, heading, link principali e
+responsive sulle stesse due pagine. Non è eseguita in CI.
+
+Screenshot e trace finiscono in `test-results/` (gitignored); Playwright salva screenshot e
+trace anche in caso di errore.
+
+**Chromium.** Le due config usano il Chromium pinnato del container
+(`/opt/hermes/tools/chromium-1254/chrome-linux64/chrome`) tramite `executablePath`, perché
+`PLAYWRIGHT_BROWSERS_PATH` punta a `/opt/hermes/tools`, non scrivibile. Se il file non esiste,
+Playwright usa il browser installato nella cache standard. Per installarne uno in una cache
+scrivibile:
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/opt/data/cache/ms-playwright npx playwright install chromium
+```
+
+Per puntare un altro binario: `E2E_CHROMIUM_PATH=/percorso/chrome npm run test:e2e`. I test
+passano `--no-sandbox` (necessario in container senza user namespace). In CI il job `e2e`
+esegue `npx playwright install --with-deps chromium` e solo `npm run test:e2e`.
 
 ---
 
@@ -260,6 +297,8 @@ The built-in guide is behind the **?** in the header (Knowledge Base).
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm run serve` | Run the compiled production version |
 | `npm test` | Tests for the energy model, the API and the ride energy |
+| `npm run test:e2e` | Local Playwright suite (starts the app on `127.0.0.1:3080`) |
+| `npm run test:e2e:prod` | Read-only smoke test against the deployed app |
 
 ## Docker
 
@@ -286,7 +325,43 @@ npm test
   synthetic recording builder), grades, climbs and descents, surfaces (the mix and the
   OpenStreetMap reader).
 
-The end-to-end check in the browser is still manual.
+### End-to-end tests (Playwright)
+
+Prerequisites: Node 20+, installed dependencies (`npm ci` or `npm install`) and a Chromium
+that Playwright can launch.
+
+```bash
+npm run test:e2e        # local suite, starts the app on http://127.0.0.1:3080
+npm run test:e2e:prod   # read-only smoke test against https://avinox-calculator.lucad.cloud
+```
+
+The local suite (`e2e/local.spec.ts`, config `playwright.config.ts`) starts `npm start` through
+`webServer` (reusing an already listening server), loads `/` and `/welcome`, checks status,
+title, headings and navigation, switches between the Tuner and Routes & Calibration tabs,
+toggles the dark theme and checks the layout at 1440x900 and 390x844 with no horizontal
+overflow. Any console error fails the test. No route is loaded and no analysis or OSM call is
+made.
+
+The production suite (`e2e/prod.spec.ts`, config `playwright.prod.config.ts`) has no
+`webServer` and only performs read-only checks: status, title, headings, primary links and
+responsive layout on the same two pages. It is not run in CI.
+
+Screenshots and traces land in `test-results/` (gitignored); Playwright also saves screenshots
+and traces on failure.
+
+**Chromium.** Both configs use the container's pinned Chromium
+(`/opt/hermes/tools/chromium-1254/chrome-linux64/chrome`) through `executablePath`, because
+`PLAYWRIGHT_BROWSERS_PATH` points at the read-only `/opt/hermes/tools`. If that file is missing,
+Playwright falls back to the browser installed in its standard cache. To install one in a
+writable cache:
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/opt/data/cache/ms-playwright npx playwright install chromium
+```
+
+To point at another binary: `E2E_CHROMIUM_PATH=/path/to/chrome npm run test:e2e`. The tests
+pass `--no-sandbox` (required in containers without user namespaces). In CI the `e2e` job runs
+`npx playwright install --with-deps chromium` and only `npm run test:e2e`.
 
 ## License
 
