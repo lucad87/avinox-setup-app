@@ -7,12 +7,15 @@
     "start": "ts-node src/server.ts",
     "build": "tsc --outDir dist",
     "serve": "node dist/server.js",
-    "test": "node --require ts-node/register --test src/*.test.ts test/*.test.js"
+    "test": "node --require ts-node/register --test src/*.test.ts test/*.test.js",
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "playwright test --config=playwright.prod.config.ts"
   },
   "dependencies": {
     "express": "^4.19.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/express": "^4.17.21",
     "@types/node": "^20.11.24",
     "ts-node": "^10.9.2",
