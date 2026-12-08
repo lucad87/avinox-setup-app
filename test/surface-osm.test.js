@@ -8,6 +8,9 @@ const {
     classifyTags,
     matchWay,
     haversine,
+    createCache,
+    clearCache,
+    surfaceCache,
     VOICES
 } = require('../public/surface-osm.js');
 
@@ -271,5 +274,145 @@ test('the global fetch is used when no override is supplied', async () => {
         assert.equal(seen.init.method, 'POST');
     } finally {
         globalThis.fetch = original;
+    }
+});
+
+/* ------------------------------------------------------------------ *
+ * Cache
+ * ------------------------------------------------------------------ */
+
+const longWay = {
+    type: 'way',
+    id: 901,
+    tags: { highway: 'track', surface: 'asphalt' },
+    geometry: [{ lat: 45, lon: 10 }, { lat: 45.1, lon: 10 }]
+};
+
+/** A fetch double that counts its calls and always answers with longWay. */
+function countingFetch() {
+    const state = { calls: 0 };
+    state.fetch = async () => {
+        state.calls++;
+        return okResponse([longWay]);
+    };
+    return state;
+}
+
+test('the shared cache defaults to a 5 minute TTL and 32 entries', () => {
+    assert.equal(surfaceCache.ttlMs, 5 * 60 * 1000);
+    assert.equal(surfaceCache.maxEntries, 32);
+    assert.equal(typeof clearCache, 'function');
+});
+
+test('a repeated query is a cache hit: fetch runs once and the mix is rebuilt', async () => {
+    const points = straightTrack(1000, 100);
+    const state = countingFetch();
+    const cache = createCache();
+    const options = { cache, fetch: state.fetch };
+
+    const first = await fetchSurfaceMix(points, options);
+    const second = await fetchSurfaceMix(points, options);
+
+    assert.equal(state.calls, 1);
+    assert.equal(first.ok, true);
+    assert.deepEqual(second, first);
+    assert.equal(cache.size(), 1);
+});
+
+test('a different query is a cache miss', async () => {
+    const state = countingFetch();
+    const options = { cache: createCache(), fetch: state.fetch };
+
+    await fetchSurfaceMix(straightTrack(1000, 100), options);
+    await fetchSurfaceMix(straightTrack(2000, 100), options);
+
+    assert.equal(state.calls, 2);
+});
+
+test('an entry expires after its TTL', async () => {
+    let clock = 1000;
+    const cache = createCache({ ttlMs: 1000, now: () => clock });
+    const state = countingFetch();
+    const options = { cache, fetch: state.fetch };
+    const points = straightTrack(1000, 100);
+
+    await fetchSurfaceMix(points, options);
+    clock += 999;
+    await fetchSurfaceMix(points, options);
+    assert.equal(state.calls, 1, 'inside the TTL the entry is still valid');
+
+    clock += 1; // exactly the TTL: expired
+    await fetchSurfaceMix(points, options);
+    assert.equal(state.calls, 2, 'at the TTL the entry is gone');
+});
+
+test('the least recently used entry is evicted at maxEntries', async () => {
+    const state = countingFetch();
+    const cache = createCache({ maxEntries: 2 });
+    const options = { cache, fetch: state.fetch };
+
+    const a = straightTrack(500, 100);
+    const b = straightTrack(1000, 100);
+    const c = straightTrack(1500, 100);
+
+    await fetchSurfaceMix(a, options); // 1 fetch
+    await fetchSurfaceMix(b, options); // 2
+    await fetchSurfaceMix(a, options); // hit: a becomes the freshest
+    await fetchSurfaceMix(c, options); // 3, evicts b
+    assert.equal(state.calls, 3);
+    assert.equal(cache.size(), 2);
+
+    await fetchSurfaceMix(a, options); // still cached
+    assert.equal(state.calls, 3);
+    await fetchSurfaceMix(b, options); // was evicted
+    assert.equal(state.calls, 4);
+});
+
+test('failed responses are never cached', async () => {
+    const points = straightTrack(1000, 100);
+    const cache = createCache();
+    let calls = 0;
+    const networkOptions = {
+        cache,
+        fetch: async () => { calls++; throw new Error('offline'); }
+    };
+
+    assert.deepEqual(await fetchSurfaceMix(points, networkOptions), { ok: false, reason: 'network' });
+    assert.deepEqual(await fetchSurfaceMix(points, networkOptions), { ok: false, reason: 'network' });
+    assert.equal(calls, 2);
+    assert.equal(cache.size(), 0);
+
+    let httpCalls = 0;
+    const httpOptions = {
+        cache,
+        fetch: async () => {
+            httpCalls++;
+            return { ok: false, status: 500, json: async () => ({}) };
+        }
+    };
+    assert.deepEqual(await fetchSurfaceMix(points, httpOptions), { ok: false, reason: 'http-500' });
+    assert.deepEqual(await fetchSurfaceMix(points, httpOptions), { ok: false, reason: 'http-500' });
+    assert.equal(httpCalls, 2);
+    assert.equal(cache.size(), 0);
+});
+
+test('the shared cache serves the default transport and clearCache empties it', async () => {
+    const original = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+        calls++;
+        return okResponse([longWay]);
+    };
+    try {
+        clearCache();
+        await fetchSurfaceMix(straightTrack(500, 100));
+        await fetchSurfaceMix(straightTrack(500, 100));
+        assert.equal(calls, 1);
+        assert.equal(surfaceCache.size(), 1);
+        clearCache();
+        assert.equal(surfaceCache.size(), 0);
+    } finally {
+        globalThis.fetch = original;
+        clearCache();
     }
 });

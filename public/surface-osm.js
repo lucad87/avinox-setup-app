@@ -36,6 +36,8 @@
     var MAX_RETRIES = 2;               // so at most 3 requests per call, one at a time
     var MAX_SAMPLES = 2000;            // guards a silly sampleM; the step widens instead
     var EPS_M = 0.01;                  // float slack when a target lands on the track end
+    var DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000; // Overpass answers stay warm for five minutes
+    var DEFAULT_CACHE_MAX_ENTRIES = 32;       // enough for a handful of routes, still bounded
 
     /**
      * The six surface voices everything downstream speaks. `mix` always has
@@ -373,6 +375,79 @@
     }
 
     /* ------------------------------------------------------------------ *
+     * Cache
+     * ------------------------------------------------------------------ */
+
+    /**
+     * A small in-memory cache for Overpass answers, so analysing the same
+     * track twice does not hit the API twice. Entries are keyed by the exact
+     * query string; an entry lives at most `ttlMs` and, once `maxEntries` is
+     * reached, the least recently used one is dropped. `now` is the clock,
+     * injectable so tests can move time without sleeping.
+     */
+    function createCache(options) {
+        options = options || {};
+        var ttlMs = positive(options.ttlMs, DEFAULT_CACHE_TTL_MS);
+        var maxEntries = Math.floor(positive(options.maxEntries, DEFAULT_CACHE_MAX_ENTRIES));
+        var now = typeof options.now === 'function' ? options.now : function () { return Date.now(); };
+        var entries = new Map(); // insertion order doubles as LRU order
+
+        function get(key) {
+            var entry = entries.get(key);
+            if (!entry) return undefined;
+            if (now() - entry.at >= ttlMs) {
+                entries.delete(key);
+                return undefined;
+            }
+            // A hit makes the entry the freshest, so it is the last to go.
+            entries.delete(key);
+            entries.set(key, entry);
+            return entry.value;
+        }
+
+        function set(key, value) {
+            if (entries.has(key)) entries.delete(key);
+            entries.set(key, { value: value, at: now() });
+            while (entries.size > maxEntries) {
+                entries.delete(entries.keys().next().value);
+            }
+        }
+
+        return {
+            get: get,
+            set: set,
+            clear: function () { entries.clear(); },
+            size: function () { return entries.size; },
+            ttlMs: ttlMs,
+            maxEntries: maxEntries
+        };
+    }
+
+    var surfaceCache = createCache();
+
+    /** Empties the shared cache; a custom cache has its own clear(). */
+    function clearCache() {
+        surfaceCache.clear();
+    }
+
+    /**
+     * Picks the cache for one call. The shared cache serves the module's own
+     * transport: an injected fetch is caller-owned (a test double, a proxy)
+     * and must not read or fill shared state, so it gets no cache unless it
+     * passes one explicitly. `cache: false` always disables caching.
+     */
+    function cacheFor(options) {
+        if (options.cache === false || options.cache === null) return null;
+        if (options.cache && typeof options.cache.get === 'function' &&
+            typeof options.cache.set === 'function') {
+            return options.cache;
+        }
+        if (options.cache === true) return surfaceCache;
+        if (options.fetch) return null;
+        return surfaceCache;
+    }
+
+    /* ------------------------------------------------------------------ *
      * Result
      * ------------------------------------------------------------------ */
 
@@ -432,8 +507,9 @@
     /**
      * Reads the surface mix along a track. `points` is [{ lat, lon,
      * distanceKm }] in order; options: sampleM (500), radiusM (25),
-     * matchRadiusM (20), timeoutMs (25000), retryDelayMs (1000) and fetch
-     * (a fetch implementation, for tests).
+     * matchRadiusM (20), timeoutMs (25000), retryDelayMs (1000), fetch
+     * (a fetch implementation, for tests) and cache (a createCache()
+     * instance, or false to disable the shared cache).
      *
      * Resolves with the result object; never rejects. On failure the shape
      * is { ok: false, reason: 'timeout'|'http-<code>'|'network'|'empty' }.
@@ -455,8 +531,19 @@
         if (!fetchFn) return Promise.resolve({ ok: false, reason: 'network' });
 
         var query = queryForSamples(samples, radiusM);
+        var cache = cacheFor(options);
+        if (cache) {
+            var hit = cache.get(query);
+            if (hit !== undefined) {
+                // The cached part is the raw Overpass data; the mix is
+                // rebuilt against these samples, whose km may differ.
+                return Promise.resolve(buildResult(hit, samples, matchRadiusM));
+            }
+        }
+
         return postQuery(fetchFn, query, timeoutMs, retryBaseMs).then(function (response) {
-            if (!response.ok) return response;
+            if (!response.ok) return response; // failed answers are never cached
+            if (cache) cache.set(query, response.data);
             return buildResult(response.data, samples, matchRadiusM);
         });
     }
@@ -468,6 +555,9 @@
         classifyTags: classifyTags,
         matchWay: matchWay,
         haversine: haversine,
+        createCache: createCache,
+        clearCache: clearCache,
+        surfaceCache: surfaceCache,
         VOICES: VOICES,
         constants: {
             OVERPASS_URL: OVERPASS_URL,
@@ -477,7 +567,9 @@
             DEFAULT_TIMEOUT_MS: DEFAULT_TIMEOUT_MS,
             RETRY_DELAY_MS: RETRY_DELAY_MS,
             MAX_RETRIES: MAX_RETRIES,
-            MAX_SAMPLES: MAX_SAMPLES
+            MAX_SAMPLES: MAX_SAMPLES,
+            DEFAULT_CACHE_TTL_MS: DEFAULT_CACHE_TTL_MS,
+            DEFAULT_CACHE_MAX_ENTRIES: DEFAULT_CACHE_MAX_ENTRIES
         }
     };
 });
