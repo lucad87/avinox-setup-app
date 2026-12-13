@@ -19,6 +19,18 @@
 
     var HEADER_SIZE = 251, MAGIC = 0xa5a5a5a5, FRAME_TYPE = 0x02eb;
 
+    function dumlCrc16(bytes, offset, length) {
+        var crc = 0x3692;
+        for (var i = offset; i < offset + length; i++) {
+            crc ^= bytes[i];
+            for (var j = 0; j < 8; j++) {
+                if (crc & 1) crc = (crc >> 1) ^ 0x8408;
+                else crc >>= 1;
+            }
+        }
+        return crc & 0xFFFF;
+    }
+
     function varint(bytes, pos) {
         var value = 0n, shift = 0n, b;
         do {
@@ -134,14 +146,23 @@
         /* Frame walk: do not trust the header sample count — end of file is
            the reliable boundary (some files carry one extra final frame). */
         var samples = [], p = HEADER_SIZE;
+        var validCrcCount = 0, invalidCrcCount = 0;
         while (p < bytes.length) {
             if (p + 6 > bytes.length) throw Error("Truncated Avinox frame");
             var type = v.getUint16(p, true), len = v.getUint16(p + 2, true);
             if (type !== FRAME_TYPE) throw Error("Unknown frame type at byte " + p);
+
+            var expectedCrc = v.getUint16(p + 4 + len, true);
+            var computedCrc = dumlCrc16(bytes, p + 4, len);
+            if (expectedCrc === computedCrc) validCrcCount++;
+            else invalidCrcCount++;
+
             samples.push(sample(message(bytes.slice(p + 4, p + 4 + len))));
             p += len + 6;
         }
         meta.samples = samples.length;
+        meta.validCrcCount = validCrcCount;
+        meta.invalidCrcCount = invalidCrcCount;
         return { metadata: meta, samples: samples };
     }
 
