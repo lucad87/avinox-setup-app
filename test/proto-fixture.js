@@ -48,7 +48,17 @@ function buildProto(samples, { rideId = 1, ascent = 0, descent = 0, serial = '' 
         const head = Buffer.alloc(4);
         head.writeUInt16LE(0x02eb, 0);
         head.writeUInt16LE(msg.length, 2);
-        return Buffer.concat([head, msg, Buffer.alloc(2)]);
+        // DJI DUML CRC-16 parameters and payload coverage are documented in PR #55.
+        let crc = 0x3692;
+        for (const byte of msg) {
+            crc ^= byte;
+            for (let bit = 0; bit < 8; bit++) {
+                crc = (crc >>> 1) ^ ((crc & 1) ? 0x8408 : 0);
+            }
+        }
+        const footer = Buffer.alloc(2);
+        footer.writeUInt16LE(crc);
+        return Buffer.concat([head, msg, footer]);
     });
     const start = samples.length ? samples[0].timestamp : 0;
     const end = samples.length ? samples[samples.length - 1].timestamp : 0;

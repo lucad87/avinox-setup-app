@@ -51,6 +51,27 @@ test('an M1 recording keeps its serial and the Boost assist value', () => {
     assert.equal(samples[0].assist, 5);
 });
 
+test('a bad CRC skips one frame and preserves the following sample', () => {
+    const file = buildProto([BASE, { ...BASE, speed: 20 }]);
+    const view = new DataView(file);
+    const firstFrame = 251;
+    const footer = firstFrame + 4 + view.getUint16(firstFrame + 2, true);
+    view.setUint16(footer, view.getUint16(footer, true) ^ 1, true);
+
+    const { metadata, samples } = parse(file);
+    assert.equal(metadata.invalidCrcCount, 1);
+    assert.equal(metadata.validCrcCount, 1);
+    assert.deepEqual(samples.map(({ speed }) => speed), [20]);
+});
+
+test('a truncated CRC footer preserves the preceding sample', () => {
+    const file = buildProto([BASE, { ...BASE, speed: 20 }]);
+    const { metadata, samples } = parse(file.slice(0, -1));
+    assert.equal(metadata.invalidCrcCount, 0);
+    assert.equal(metadata.validCrcCount, 1);
+    assert.deepEqual(samples.map(({ speed }) => speed), [18.5]);
+});
+
 test('a file that is not a recording is refused', () => {
     assert.throws(() => parse(new ArrayBuffer(300)), /not an Avinox/);
 });
