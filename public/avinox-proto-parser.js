@@ -148,16 +148,28 @@
         var samples = [], p = HEADER_SIZE;
         var validCrcCount = 0, invalidCrcCount = 0;
         while (p < bytes.length) {
-            if (p + 6 > bytes.length) throw Error("Truncated Avinox frame");
+            if (p + 6 > bytes.length) {
+                // Not enough bytes even for the 6-byte DUML header, end of record stream
+                break;
+            }
             var type = v.getUint16(p, true), len = v.getUint16(p + 2, true);
             if (type !== FRAME_TYPE) throw Error("Unknown frame type at byte " + p);
 
+            if (p + 6 + len > bytes.length) {
+                // Not enough bytes to read the full payload and its CRC, file is truncated
+                break;
+            }
+
             var expectedCrc = v.getUint16(p + 4 + len, true);
             var computedCrc = dumlCrc16(bytes, p + 4, len);
-            if (expectedCrc === computedCrc) validCrcCount++;
-            else invalidCrcCount++;
 
-            samples.push(sample(message(bytes.slice(p + 4, p + 4 + len))));
+            if (expectedCrc === computedCrc) {
+                validCrcCount++;
+                samples.push(sample(message(bytes.slice(p + 4, p + 4 + len))));
+            } else {
+                invalidCrcCount++;
+                // Skip decoding corrupted payload that could contain malformed varints or huge GPS coords
+            }
             p += len + 6;
         }
         meta.samples = samples.length;
