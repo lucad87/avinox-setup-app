@@ -39,10 +39,10 @@ async function jsonLd(path: string) {
 test('the landing page has a keyword title, a canonical and a robots meta', async () => {
     const html = await (await get('/')).text();
 
-    assert.match(html, /<title>Avinox Setup Calculator — DJI M2, M2S &amp; M1 Assist, Torque, Range<\/title>/);
+    assert.match(html, /<title>Avinox Calc — DJI Avinox Setup Calculator for M2, M2S &amp; M1<\/title>/);
     assert.match(html, /<link rel="canonical" href="https:\/\/avinox-calculator\.lucad\.cloud\/">/);
     assert.match(html, /<meta name="robots" content="index, follow/);
-    assert.match(html, /<meta name="description" content="Free DJI Avinox setup calculator/);
+    assert.match(html, /<meta name="description" content="Avinox Calc: free DJI Avinox setup calculator/);
 });
 
 function countH1(html: string) {
@@ -56,7 +56,7 @@ test('the landing page has exactly one h1 and it is the brand heading', async ()
     assert.equal(countH1(html), 1);
     assert.match(html, /<h1 class="brand">/);
     // The heading must carry text, not only images.
-    assert.match(html, /<h1 class="brand">[\s\S]*?<span class="sr-only">DJI Avinox setup calculator[\s\S]*?<\/h1>/);
+    assert.match(html, /<h1 class="brand">[\s\S]*?<span class="sr-only">Avinox Calc — DJI Avinox setup calculator[\s\S]*?<\/h1>/);
 });
 
 test('the landing page declares the web app as structured data', async () => {
@@ -72,6 +72,20 @@ test('the landing page declares the web app as structured data', async () => {
     assert.ok(Array.isArray(webApp?.featureList) && webApp.featureList.length > 0);
 });
 
+function plainText(fragment: string) {
+    /* Text a visitor reads: tags stripped, common entities decoded, spacing collapsed. */
+    return fragment
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 test('the guide marks up the FAQ it actually shows', async () => {
     const { nodes, html } = await jsonLd('/welcome');
     const faq = nodes.find((node) => node['@type'] === 'FAQPage');
@@ -80,15 +94,21 @@ test('the guide marks up the FAQ it actually shows', async () => {
     const questions: { name: string; acceptedAnswer: { text: string } }[] = faq.mainEntity;
     assert.equal(questions.length, 5);
 
-    /* Structured data that describes content the page does not show is a
-       markup violation: every question must be in the visible HTML. */
-    for (const question of questions) {
-        assert.ok(
-            html.includes(question.name),
-            `structured-data question not visible in the page: ${question.name}`
-        );
-        assert.ok(question.acceptedAnswer.text.length > 40);
-    }
+    /* Structured data must describe exactly the visible questions and answers:
+       same order, same words (HTML markup aside). A mismatch -- stale copy,
+       cloud wording on the public base, paraphrased answers -- fails here. */
+    const visible = [...html.matchAll(/<details class="card l-qa"[^>]*>([\s\S]*?)<\/details>/g)].map((match) => {
+        const block = match[1];
+        const summary = block.match(/<summary>([\s\S]*?)<\/summary>/);
+        const answer = block.match(/<p>([\s\S]*?)<\/p>/);
+        assert.ok(summary && answer, 'each FAQ entry needs a summary and a paragraph');
+        return { name: plainText(summary[1]), text: plainText(answer[1]) };
+    });
+    const structured = questions.map((question) => ({
+        name: question.name,
+        text: question.acceptedAnswer.text,
+    }));
+    assert.deepEqual(structured, visible);
 });
 
 test('the guide is canonical, indexable and one page', async () => {
@@ -97,6 +117,8 @@ test('the guide is canonical, indexable and one page', async () => {
     assert.match(html, /<link rel="canonical" href="https:\/\/avinox-calculator\.lucad\.cloud\/welcome">/);
     assert.match(html, /<meta name="robots" content="index, follow/);
     assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1);
+    assert.doesNotMatch(html, /M1 is not supported/i);
+    assert.match(html, /Avinox M2S, M2 and M1/);
 });
 
 test('the .html paths redirect to the canonical ones', async () => {
@@ -109,7 +131,7 @@ test('the .html paths redirect to the canonical ones', async () => {
     assert.equal(welcome.headers.get('location'), '/welcome');
 });
 
-test('robots.txt points at the sitemap and keeps the API out', async () => {
+test('robots.txt points at the sitemap and leaves the API fetchable', async () => {
     const res = await get('/robots.txt');
     const body = await res.text();
 
@@ -117,7 +139,9 @@ test('robots.txt points at the sitemap and keeps the API out', async () => {
     assert.match(res.headers.get('content-type') ?? '', /text\/plain/);
     assert.match(body, /^User-agent: \*/m);
     assert.match(body, /^Allow: \/$/m);
-    assert.match(body, /^Disallow: \/api\/$/m);
+    /* The API stays crawlable so a crawler can see its X-Robots-Tag: noindex.
+       Blocking it in robots.txt would hide the directive instead. */
+    assert.doesNotMatch(body, /^Disallow:/m);
     assert.match(body, new RegExp(`^Sitemap: ${SITE}/sitemap.xml$`, 'm'));
 });
 

@@ -2,10 +2,11 @@
 # https://avinox-calculator.lucad.cloud/robots.txt
 #
 # Only two pages carry content worth indexing: the calculator (/) and the
-# guide (/welcome). /api/* returns JSON, not a document.
+# guide (/welcome). /api/* is not blocked here on purpose: its responses
+# carry X-Robots-Tag: noindex, which a crawler can only see if it is allowed
+# to fetch them.
 
 User-agent: *
 Allow: /
-Disallow: /api/
 
 Sitemap: https://avinox-calculator.lucad.cloud/sitemap.xml

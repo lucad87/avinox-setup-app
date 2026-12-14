@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Avinox Calc — setup guide, battery range and ride calibration</title>
-    <meta name="description" content="How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2/M2S, and how far to trust the numbers.">
+    <meta name="description" content="How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2, M2S and M1, and how far to trust the numbers.">
     <link rel="canonical" href="https://avinox-calculator.lucad.cloud/welcome">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Avinox Calc">
     <meta property="og:title" content="Avinox Calc — setup guide, battery range and ride calibration">
-    <meta property="og:description" content="How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2/M2S, and how far to trust the numbers.">
+    <meta property="og:description" content="How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2, M2S and M1, and how far to trust the numbers.">
     <meta property="og:url" content="https://avinox-calculator.lucad.cloud/welcome">
     <meta property="og:image" content="https://avinox-calculator.lucad.cloud/assets/og-welcome.png">
     <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
           "@id": "https://avinox-calculator.lucad.cloud/welcome#page",
           "url": "https://avinox-calculator.lucad.cloud/welcome",
           "name": "Avinox Calc — setup guide, battery range and ride calibration",
-          "description": "How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2/M2S, and how far to trust the numbers.",
+          "description": "How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2, M2S and M1, and how far to trust the numbers.",
           "inLanguage": "en",
           "isPartOf": { "@id": "https://avinox-calculator.lucad.cloud/#website" },
           "about": { "@id": "https://avinox-calculator.lucad.cloud/#app" },
@@ -64,7 +64,7 @@
               "name": "Where do I find the .proto recordings?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "On Android, in Android/data/com.avinox.ride/files/ebike/data/ — a folder file managers hide. Copy it over USB, or with the adb pull command the app gives you. The hosted version adds a Read rides from the Avinox cloud button; the public base uses the USB/adb copy. The .gpx export of the Avinox app works too, as a route."
+                "text": "On Android, in Android/data/com.avinox.ride/files/ebike/data/ — a folder file managers hide. Copy it over USB, or with the adb pull command the app gives you. The hosted version adds a Read rides from the Avinox cloud button; this public base uses the USB/adb copy above. The .gpx export of the Avinox app works too, as a route."
               }
             },
             {
@@ -72,7 +72,7 @@
               "name": "Do my files get uploaded?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "No. Routes and recordings are read and kept on your device; only the numbers the maths needs — weights, cadence, distance, climbing, grade shares — go to the calculator, never a file or a GPS track. One exception, started by you: the Read the surface from OpenStreetMap button sends the sampled coordinates of the loaded track, not the file, to OpenStreetMap for that single request."
+                "text": "No. Routes and recordings are read and kept on your device; only the numbers the maths needs — weights, cadence, distance, climbing, grade shares — go to the calculator, never a file or a GPS track. One exception, started by you: the Read the surface from OpenStreetMap button sends the sampled coordinates of the loaded track — not the file — to OpenStreetMap for that single request, and the panel says so. The hosted version adds an optional Avinox cloud import, not included in this public base. Export saves everything to one file, Import brings it to another browser, Clear all data forgets it all."
               }
             },
             {
@@ -80,7 +80,7 @@
               "name": "Does it work on my phone? Offline?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "On the phone, yes: open it in the browser and press Install in the header (on iPhone: Share, then Add to Home Screen) and it opens full screen, like an app. Offline, no: the calculations and the maps need a connection. Plan at home, ride in the woods."
+                "text": "On the phone, yes: open it in the browser and press Install in the header (on iPhone: Share → Add to Home Screen) and it opens full screen, like an app. Offline, no: the calculations and the maps need a connection. Plan at home, ride in the woods."
               }
             },
             {
@@ -388,7 +388,7 @@
                 </div>
                 <div class="kb-tile">
                     <h4>Not its job</h4>
-                    <p>It doesn't talk to the bike: you type the numbers in the DJI app. M1 is not supported. And it can't do the pedalling. Yet.</p>
+                    <p>It doesn't talk to the bike: you type the numbers in the DJI app for the M2, M2S or M1. And it can't do the pedalling. Yet.</p>
                 </div>
             </div>
         </section>
