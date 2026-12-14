@@ -3,19 +3,107 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Avinox Calc — what it does and how to use it</title>
-    <meta name="description" content="Assist mode setup and battery planning for DJI Avinox M2 and M2S e-bikes. Your files stay on your device.">
+    <title>Avinox Calc — setup guide, battery range and ride calibration</title>
+    <meta name="description" content="How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2, M2S and M1, and how far to trust the numbers.">
     <link rel="canonical" href="https://avinox-calculator.lucad.cloud/welcome">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Avinox Calc">
-    <meta property="og:title" content="Avinox Calc — tune the motor, plan the ride">
-    <meta property="og:description" content="Three numbers per mode for your DJI Avinox M2/M2S, and an honest answer to “will the battery make it?”. Free; your files stay on your device.">
+    <meta property="og:title" content="Avinox Calc — setup guide, battery range and ride calibration">
+    <meta property="og:description" content="How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2, M2S and M1, and how far to trust the numbers.">
     <meta property="og:url" content="https://avinox-calculator.lucad.cloud/welcome">
     <meta property="og:image" content="https://avinox-calculator.lucad.cloud/assets/og-welcome.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Avinox Calc: tune the motor, plan the ride, stop guessing the battery.">
     <meta name="twitter:card" content="summary_large_image">
+    <!-- FAQPage mirrors the visible "Common questions" block below: Google only
+         shows FAQ markup for questions a visitor can actually read on the page,
+         so the answers here are the same text, not an extension of them. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": "https://avinox-calculator.lucad.cloud/welcome#page",
+          "url": "https://avinox-calculator.lucad.cloud/welcome",
+          "name": "Avinox Calc — setup guide, battery range and ride calibration",
+          "description": "How Avinox Calc turns rider weight, cadence and power into assist levels and a battery range for the DJI Avinox M2, M2S and M1, and how far to trust the numbers.",
+          "inLanguage": "en",
+          "isPartOf": { "@id": "https://avinox-calculator.lucad.cloud/#website" },
+          "about": { "@id": "https://avinox-calculator.lucad.cloud/#app" },
+          "primaryImageOfPage": "https://avinox-calculator.lucad.cloud/assets/og-welcome.png",
+          "breadcrumb": { "@id": "https://avinox-calculator.lucad.cloud/welcome#breadcrumb" }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://avinox-calculator.lucad.cloud/welcome#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Avinox Calc",
+              "item": "https://avinox-calculator.lucad.cloud/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Guide",
+              "item": "https://avinox-calculator.lucad.cloud/welcome"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://avinox-calculator.lucad.cloud/welcome#faq",
+          "inLanguage": "en",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Where do I find the .proto recordings?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "On Android, in Android/data/com.avinox.ride/files/ebike/data/ — a folder file managers hide. Copy it over USB, or with the adb pull command the app gives you. The hosted version adds a Read rides from the Avinox cloud button; this public base uses the USB/adb copy above. The .gpx export of the Avinox app works too, as a route."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Do my files get uploaded?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Routes and recordings are read and kept on your device; only the numbers the maths needs — weights, cadence, distance, climbing, grade shares — go to the calculator, never a file or a GPS track. One exception, started by you: the Read the surface from OpenStreetMap button sends the sampled coordinates of the loaded track — not the file — to OpenStreetMap for that single request, and the panel says so. The hosted version adds an optional Avinox cloud import, not included in this public base. Export saves everything to one file, Import brings it to another browser, Clear all data forgets it all."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does it work on my phone? Offline?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "On the phone, yes: open it in the browser and press Install in the header (on iPhone: Share → Add to Home Screen) and it opens full screen, like an app. Offline, no: the calculations and the maps need a connection. Plan at home, ride in the woods."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Why is TURBO so close to TRAIL in kilometres?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The ground decides how much energy a kilometre takes; the mode decides who supplies it. Once the motor does most of the work, more assist costs little per km — you just push less. The difference shows per hour: TURBO climbs faster and empties the battery sooner."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which motors and batteries?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Avinox M2S, M2 and M1, with the FS600, FP700, FS800, RS600 and RS800 packs. The full 1500 W Boost of the M2S needs the FP700 or the RS800 — the app knows."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
@@ -300,7 +388,7 @@
                 </div>
                 <div class="kb-tile">
                     <h4>Not its job</h4>
-                    <p>It doesn't talk to the bike: you type the numbers in the DJI app. M1 is not supported. And it can't do the pedalling. Yet.</p>
+                    <p>It doesn't talk to the bike: you type the numbers in the DJI app for the M2, M2S or M1. And it can't do the pedalling. Yet.</p>
                 </div>
             </div>
         </section>
@@ -328,7 +416,7 @@
                 </details>
                 <details class="card l-qa" id="faq-hardware">
                     <summary>Which motors and batteries?</summary>
-                    <p>Avinox M2 and M2S, with the FS600, FP700, FS800, RS600 and RS800 packs. The full 1500 W Boost of the M2S needs the FP700 or the RS800 — the app knows.</p>
+                    <p>Avinox M2S, M2 and M1, with the FS600, FP700, FS800, RS600 and RS800 packs. The full 1500 W Boost of the M2S needs the FP700 or the RS800 — the app knows.</p>
                 </details>
             </div>
         </section>

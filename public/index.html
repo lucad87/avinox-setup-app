@@ -3,24 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Avinox Calc</title>
+    <title>Avinox Calc — DJI Avinox Setup Calculator for M2, M2S &amp; M1</title>
+    <meta name="description" content="Avinox Calc: free DJI Avinox setup calculator for M2, M2S and M1. Turn rider weight, cadence and power into assist levels, torque and battery range.">
+    <link rel="canonical" href="https://avinox-calculator.lucad.cloud/">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
     <link rel="apple-touch-icon" href="/assets/favicon-180.png">
     <meta name="theme-color" content="#F2F0E8">
     <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="description" content="Custom assist mode setup and route planning for DJI Avinox M2 and M2S e-bike motors.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Avinox Calc">
-    <meta property="og:title" content="Avinox Calc — tune the motor, plan the ride">
-    <meta property="og:description" content="Three numbers per mode for your DJI Avinox M2/M2S, and an honest answer to “will the battery make it?”. Free; your files stay on your device.">
+    <meta property="og:title" content="Avinox Calc — DJI Avinox Setup Calculator for M2, M2S &amp; M1">
+    <meta property="og:description" content="Avinox Calc: free DJI Avinox setup calculator for M2, M2S and M1. Turn rider weight, cadence and power into assist levels, torque and battery range; your files stay on your device.">
     <meta property="og:url" content="https://avinox-calculator.lucad.cloud/">
     <meta property="og:image" content="https://avinox-calculator.lucad.cloud/assets/og-welcome.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Avinox Calc: tune the motor, plan the ride, stop guessing the battery.">
     <meta name="twitter:card" content="summary_large_image">
+    <!-- Structured data: the page is a web app, not an article. Kept in the
+         page (not injected by JS) so it is present in the HTML Googlebot
+         parses without executing scripts. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "@id": "https://avinox-calculator.lucad.cloud/#app",
+          "name": "Avinox Calc",
+          "url": "https://avinox-calculator.lucad.cloud/",
+          "description": "Free setup calculator for DJI Avinox M2, M2S and M1 e-bike motors: assist levels, Max Power and Max Torque per mode, and a battery range estimate for a route.",
+          "applicationCategory": "UtilitiesApplication",
+          "applicationSubCategory": "E-bike motor setup calculator",
+          "operatingSystem": "Any",
+          "browserRequirements": "Requires JavaScript",
+          "inLanguage": "en",
+          "isAccessibleForFree": true,
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+          "featureList": [
+            "Custom assist levels for ECO, AUTO, TRAIL and TURBO",
+            "Max Power (W) and Max Torque (Nm) per mode, snapped to the values the Avinox app accepts",
+            "Battery range and runtime from rider weight, cadence, climbing and surface",
+            "Route feasibility check and per-mode waypoints",
+            "Calibration from recorded .proto rides"
+          ],
+          "author": { "@id": "https://avinox-calculator.lucad.cloud/#person" },
+          "isPartOf": { "@id": "https://avinox-calculator.lucad.cloud/#website" },
+          "mainEntityOfPage": "https://avinox-calculator.lucad.cloud/"
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://avinox-calculator.lucad.cloud/#website",
+          "url": "https://avinox-calculator.lucad.cloud/",
+          "name": "Avinox Calc",
+          "inLanguage": "en",
+          "publisher": { "@id": "https://avinox-calculator.lucad.cloud/#person" }
+        },
+        {
+          "@type": "Person",
+          "@id": "https://avinox-calculator.lucad.cloud/#person",
+          "name": "Luca Donnaloia",
+          "url": "https://www.linkedin.com/in/lucadonnaloia/",
+          "sameAs": ["https://github.com/lucad87"]
+        }
+      ]
+    }
+    </script>
     <!-- Pinned versions with integrity hashes: an unpinned URL follows every
          new release, breaking changes included. -->
     <script src="https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js" integrity="sha384-mIJWc6qj9ALoBF2yHkNOf0fbGel66+X3UkhYw57p36/PaTyDpO9pvnxrVZ7ZGJfi" crossorigin="anonymous"></script>
@@ -51,10 +102,16 @@
     <div id="app">
 
         <header class="app-header">
-            <div class="brand">
-                <img src="/assets/logo-full.png" alt="Avinox Calc" class="brand-logo">
-                <img src="/assets/logo-mark.png" alt="Avinox Calc" class="brand-mark">
-            </div>
+            <!-- The brand is the page heading: the page had no first-level
+                 heading at all, and a heading made only of images is not text
+                 a crawler can read. The visible logo is unchanged; the heading
+                 text uses the standard visually-hidden pattern, not hidden
+                 content. -->
+            <h1 class="brand">
+                <img src="/assets/logo-full.png" alt="" aria-hidden="true" class="brand-logo">
+                <img src="/assets/logo-mark.png" alt="" aria-hidden="true" class="brand-mark">
+                <span class="sr-only">Avinox Calc — DJI Avinox setup calculator: assist levels, Max Power and Max Torque, and battery range for the M2, M2S and M1 motors</span>
+            </h1>
             <nav class="tabs" role="tablist" aria-label="Avinox Calc workspaces">
                 <button id="tabCalcBtn" onclick="switchTab('calc')" class="tab is-active" role="tab" aria-selected="true" aria-controls="tabCalc">
                     Tuner
