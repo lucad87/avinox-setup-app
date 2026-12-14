@@ -1053,9 +1053,34 @@ function buildRouteGeoJSON(samples, channelId) {
     return { geojson: { type: 'FeatureCollection', features }, lo, hi, ch };
 }
 
+/* maplibre-gl is ~175 KB and only needed once a map opens: keep it off the
+   initial page load and fetch it on demand (same pinned URL and integrity). */
+const MAPLIBRE_JS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+const MAPLIBRE_SRI = 'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj';
+let mapLibrePromise = null;
+function ensureMapLibre() {
+    if (typeof maplibregl !== 'undefined') return Promise.resolve(true);
+    if (!mapLibrePromise) {
+        mapLibrePromise = new Promise((resolve) => {
+            const script = document.createElement('script');
+            script.src = MAPLIBRE_JS;
+            script.integrity = MAPLIBRE_SRI;
+            script.crossOrigin = 'anonymous';
+            script.onload = () => resolve(typeof maplibregl !== 'undefined');
+            script.onerror = () => { mapLibrePromise = null; resolve(false); };
+            document.head.appendChild(script);
+        });
+    }
+    return mapLibrePromise;
+}
+
 function buildRideMap(ride) {
     const el = document.getElementById('rideMap');
-    if (!el || typeof maplibregl === 'undefined' || !ride) return;
+    if (!el || !ride) return;
+    if (typeof maplibregl === 'undefined') {
+        ensureMapLibre().then((ok) => { if (ok) buildRideMap(ride); });
+        return;
+    }
     const channelId = document.getElementById('mapChannel').value;
     const { geojson, lo, hi, ch } = buildRouteGeoJSON(ride.samples, channelId);
     if (!rideMapPoints.length) return;
@@ -1413,7 +1438,7 @@ function renderRouteMap(points, opts) {
     const block = document.getElementById('routeMapBlock');
     const el = document.getElementById('routeMap');
     const mapState = document.getElementById('routeMapState');
-    if (!block || !el || typeof maplibregl === 'undefined' || typeof AvinoxRoute === 'undefined') return;
+    if (!block || !el || typeof AvinoxRoute === 'undefined') return;
     if (!points || points.length < 3 || !AvinoxRoute.computeGradeProfile) {
         block.classList.add('hidden');
         if (mapState) mapState.innerText = '';
@@ -1427,6 +1452,10 @@ function renderRouteMap(points, opts) {
         block.classList.add('hidden');
         if (mapState) mapState.innerText = '';
         updateRouteMapPanelVisibility();
+        return;
+    }
+    if (typeof maplibregl === 'undefined') {
+        ensureMapLibre().then((ok) => { if (ok) renderRouteMap(points, opts); });
         return;
     }
     block.classList.remove('hidden');
@@ -3064,9 +3093,12 @@ async function updateSetup() {
                 : '';
         }
         lastCalcRes = res;
+        /* First render done: reveal the calculator. Later calls are no-ops. */
+        document.documentElement.classList.remove('booting');
         return res;
     } catch (err) {
         console.error(err);
+        document.documentElement.classList.remove('booting');
         return null;
     }
 }

@@ -117,6 +117,14 @@ a { color: var(--accent); }
 #tabRoute { display: block; grid-column: 1 / -1; }
 #tabRoute.hidden { display: none; }
 
+/* La prima moltiplicazione riempie il workspace in modo asincrono: il
+   contenuto resta invisibile finché app.js non l'ha disegnato, così nulla
+   salta al caricamento. La classe è aggiunta dallo script inline nell'head,
+   quindi senza JavaScript non esiste e la pagina resta visibile. */
+html.booting #tabCalc .sidebar,
+html.booting #tabCalc .workspace,
+html.booting #tabRoute { visibility: hidden; }
+
 /* Ride selector in step 1 (visibile solo con registrazioni caricate). */
 .ride-picker { flex-direction: row; align-items: center; gap: .6rem; }
 .ride-picker-inline {
@@ -1575,7 +1583,12 @@ code {
 }
 .footer-copy { color: var(--ink); font-weight: 650; }
 .footer-copy-short { display: none; }
-.footer-version { color: var(--muted); font-variant-numeric: tabular-nums; }
+.footer-version {
+    display: inline-block;
+    min-width: 3.6em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
 @media (max-width: 640px) {
     :root { --footer-h: 50px; }
     .site-footer { gap: .4rem; padding: .4rem .75rem calc(.4rem + env(safe-area-inset-bottom)); }
