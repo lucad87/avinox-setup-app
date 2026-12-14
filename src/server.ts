@@ -37,9 +37,43 @@ const appVersion = (() => {
     }
 })();
 
+app.disable('x-powered-by');
+
 app.use(express.json());
-// extensions: the landing page answers on /welcome as well as /welcome.html.
-app.use(express.static(path.join(__dirname, '../public'), { extensions: ['html'] }));
+
+/* API responses are data, not pages: keep them out of search results. They
+   are not blocked in robots.txt on purpose — a URL a crawler cannot fetch
+   cannot report its own noindex, and a linked one can still be indexed as a
+   bare URL. */
+app.use('/api', (_req: Request, res: Response, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+});
+
+/* One URL per page. /index.html and /welcome.html are the same files served
+   under a second path, which search engines read as duplicate content: the
+   permanent redirect keeps the canonical URL the only one that gets indexed. */
+app.get(['/index.html', '/welcome.html'], (req: Request, res: Response) => {
+    res.redirect(301, req.path === '/index.html' ? '/' : '/welcome');
+});
+
+const PUBLIC_DIR = path.join(__dirname, '../public');
+
+/* extensions: the landing page answers on /welcome as well as /welcome.html. */
+app.use(express.static(PUBLIC_DIR, {
+    extensions: ['html'],
+    setHeaders(res, filePath) {
+        /* express.static answers HTML with max-age=0, so a CDN revalidates on
+           every request. The pages only change on deploy: let the edge keep a
+           copy for a few minutes and refresh it in the background. */
+        if (filePath.endsWith('.html')) {
+            res.setHeader(
+                'Cache-Control',
+                'public, max-age=0, s-maxage=600, stale-while-revalidate=86400'
+            );
+        }
+    }
+}));
 
 app.get('/api/version', (_req: Request, res: Response) => res.json({ version: appVersion }));
 

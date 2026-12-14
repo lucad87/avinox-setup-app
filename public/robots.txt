@@ -1,0 +1,11 @@
+# Avinox Calc — crawl rules
+# https://avinox-calculator.lucad.cloud/robots.txt
+#
+# Only two pages carry content worth indexing: the calculator (/) and the
+# guide (/welcome). /api/* returns JSON, not a document.
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://avinox-calculator.lucad.cloud/sitemap.xml
